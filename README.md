@@ -23,8 +23,12 @@ npm run dev
 
 ## 可选云端精修
 
-在启动服务器前通过私密环境配置 OPENAI_API_KEY，重启并刷新。不要把密钥提交到 Git。可用 VISION_MODEL、IMAGE_MODEL 覆盖默认的 gpt-4.1-mini 和 gpt-image-1.5。模型权限及费用由 API 账户决定。未配置时隐藏精修入口。
+MiniMax 国内站运行 `npm run minimax`，国际站运行 `npm run minimax -- --global`。按提示在本机终端输入新密钥并回车，输入不显示，不写入文件。打开 http://127.0.0.1:3010 ，完成本地试妆或诊断后，在结果下方确认云端请求。关闭终端结束服务。
 
-在结果页底部单独确认后，服务端将工作照片发给 OpenAI，先调用 Responses 获取建议，再调用 Images Edits 生成独立精修图。精修不使用本地滑块参数，可能改变局部细节。服务端不写入照片文件，第三方数据处理以服务商条款为准。云端调用尚未使用付费凭据实测。
+也可为服务器配置 MINIMAX_API_KEY，优先于 OpenAI。默认国内站，MINIMAX_REGION=global 使用国际站。MiniMax-M3 读取工作照片并给出建议，MiniMax-H3-Image 参考同一张照片生成妆效。可分别用 MINIMAX_VISION_MODEL 和 MINIMAX_IMAGE_MODEL 指定兼容模型。两次请求可能分别计费。照片会发送至所选服务商，生成可能改变五官和构图。图像失败时仍显示已返回的建议。运行 `node cloud-test.mjs` 做离线接口测试，测试不调用付费服务。
+
+使用 OpenAI 时，在启动服务器前通过私密环境配置 OPENAI_API_KEY，重启并刷新。不要把密钥提交到 Git。可用 VISION_MODEL、IMAGE_MODEL 覆盖默认的 gpt-4.1-mini 和 gpt-image-1.5。模型权限及费用由 API 账户决定。未配置时隐藏精修入口。
+
+在结果页底部单独确认后，OpenAI 模式下服务端将工作照片发给 OpenAI，先调用 Responses 获取建议，再调用 Images Edits 生成独立精修图。精修不使用本地滑块参数，可能改变局部细节。服务端不写入照片文件，第三方数据处理以服务商条款为准。云端调用尚未使用付费凭据实测。
 
 服务只监听本机回环地址。dist 可单独用于静态托管本地试妆版，需从站点根路径提供文件并设置正确的 WASM MIME。云端接口仅为本机使用设计，公开提供付费调用前需添加访问控制和额度限制。

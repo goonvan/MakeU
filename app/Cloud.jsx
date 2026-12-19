@@ -8,7 +8,7 @@ export default function Cloud({ photo, en, index, diagnosis }) {
   useEffect(() => {
     fetch("/api/makeup")
       .then((r) => r.json())
-      .then((v) => enable(v.enabled))
+      .then((v) => enable(v.enabled && v.provider))
       .catch(() => {});
   }, []);
   if (!ready) return null;
@@ -16,8 +16,12 @@ export default function Cloud({ photo, en, index, diagnosis }) {
     if (
       !confirm(
         t(
-          "将原图发送至 OpenAI 进行分析和生成，可能产生 API 费用。继续吗？",
-          "Send your original image to OpenAI for analysis and generation? API charges may apply.",
+          "将原图发送至 " +
+            ready +
+            " 进行分析和生成，可能产生 API 费用。继续吗？",
+          "Send your original image to " +
+            ready +
+            " for analysis and generation? API charges may apply.",
         ),
       )
     )
@@ -27,7 +31,7 @@ export default function Cloud({ photo, en, index, diagnosis }) {
       const r = await fetch("/api/makeup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photo, en, index, diagnosis }),
+        body: JSON.stringify({ photo, en, index, diagnosis, provider: ready }),
       });
       if (!r.ok) throw Error();
       set(await r.json());
@@ -47,18 +51,29 @@ export default function Cloud({ photo, en, index, diagnosis }) {
       </small>
       {result ? (
         <>
-          <img width="100%" src={result.image} alt="MakeU" />
+          {result.image ? (
+            <img width="100%" src={result.image} alt="MakeU" />
+          ) : (
+            <aside>
+              {t(
+                "分析已完成，图片生成失败。请检查图像模型权限和余额。",
+                "Analysis complete. Image generation failed. Check access and billing.",
+              )}
+            </aside>
+          )}
           <p style={{ whiteSpace: "pre-wrap" }}>{result.advice}</p>
-          <a className="black" href={result.image} download="MakeU-AI.png">
-            <Download />
-            {t("保存精修图", "Save refinement")}
-          </a>
+          {result.image && (
+            <a className="black" href={result.image} download="MakeU-AI.png">
+              <Download />
+              {t("保存精修图", "Save refinement")}
+            </a>
+          )}
         </>
       ) : (
         <button className="black" onClick={run} disabled={state === "busy"}>
           {state === "busy"
             ? t("正在生成…", "Generating…")
-            : t("用 OpenAI 分析并生成", "Refine with OpenAI")}
+            : t("用 " + ready + " 分析并生成", "Refine with " + ready + "")}
         </button>
       )}
       {state === "error" && (
