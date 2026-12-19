@@ -29,7 +29,7 @@ async function piece([path, size], signal, report) {
     const stop = () => controller.abort();
     if (signal.aborted) throw Error("network");
     signal.addEventListener("abort", stop);
-    let timer = setTimeout(stop, 35000);
+    let timer = setTimeout(stop, 75000);
     try {
       const r = await fetch(url, {
         signal: controller.signal,
@@ -43,7 +43,7 @@ async function piece([path, size], signal, report) {
         const { value, done } = await reader.read();
         if (done) break;
         clearTimeout(timer);
-        timer = setTimeout(stop, 35000);
+        timer = setTimeout(stop, 75000);
         data.set(value, offset);
         offset += value.length;
         report(offset);
@@ -97,7 +97,7 @@ async function load(signal) {
           });
         }
       }
-      await Promise.all(Array.from({ length: 6 }, worker));
+      await Promise.all(Array.from({ length: 2 }, worker));
       const [wasm, task] = await Promise.all([
         unpack(data.slice(0, vision.length)),
         unpack(data.slice(vision.length)),

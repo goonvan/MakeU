@@ -17,12 +17,16 @@ try {
   p.on("requestfinished", async (r) => {
     if (r.url().endsWith(".bin")) bytes += (await r.sizes()).responseBodySize;
   });
-  await p.route("**/*.bin", (r) => {
-    count++;
-    return block && r.request().url().endsWith("-4.bin")
-      ? r.abort()
-      : r.continue();
+  p.on("request", (r) => {
+    if (!block && r.url().endsWith(".bin")) count++;
   });
+  if (block)
+    await p.route("**/*.bin", (r) => {
+      count++;
+      return block && r.request().url().endsWith("-4.bin")
+        ? r.abort()
+        : r.continue();
+    });
   for (let i = 0; i < 2; i++) {
     await p.goto(url, { waitUntil: "domcontentloaded" });
     await p.locator(".actions button").nth(i).click();
