@@ -1,5 +1,9 @@
 # MakeU
 
+[打开 MakeU 网页版](https://goonvan.github.io/makeu-web/)
+
+GitHub Pages 使用独立的 [makeu-web](https://github.com/goonvan/makeu-web) 仓库，仅发布构建后的静态文件及 .nojekyll。公开站在浏览器内处理照片，云端精修仅在本地服务中可用。更新时重新构建并仅同步 dist 内容到发布仓库。可设置 SITE_URL 为完整站点地址后运行 npm test 验证线上版本。
+
 免费中英文试妆与妆容诊断网站。首页采用深梅紫与玫瑰金，工作台使用白底对比视图。React、esbuild、Node.js 和 MediaPipe Face Landmarker。
 
 ## 运行

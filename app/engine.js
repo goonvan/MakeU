@@ -22,8 +22,8 @@ export async function scan(file) {
     const { FilesetResolver, FaceLandmarker } =
       await import("@mediapipe/tasks-vision");
     detector = await FaceLandmarker.createFromOptions(
-      await FilesetResolver.forVisionTasks("/wasm"),
-      { baseOptions: { modelAssetPath: "/face.task" }, numFaces: 2 },
+      await FilesetResolver.forVisionTasks(new URL("./wasm", document.baseURI).href),
+      { baseOptions: { modelAssetPath: new URL("./face.task", document.baseURI).href }, numFaces: 2 },
     );
   }
   const faces = detector.detect(canvas).faceLandmarks;

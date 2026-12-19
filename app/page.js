@@ -160,7 +160,7 @@ export default function MakeU() {
       {home && (
         <section className="hero">
           <div className="visual">
-            <img src="/hero.webp" alt="" />
+            <img src="./hero.webp" alt="" />
             <svg viewBox="0 0 1536 1024" aria-hidden="true">
               <path d="M732 313 Q850 153 1006 207 M760 380 Q855 462 997 371 M767 409 Q830 542 1031 560 M752 414 Q812 613 982 656" />
               {[
@@ -248,7 +248,7 @@ export default function MakeU() {
             {(home ? ids.slice(0, 4) : ids).map((i) => (
               <article key={i}>
                 <button className="look" onClick={() => go(1, i)}>
-                  <img src={"/" + i + ".webp"} alt="" />
+                  <img src={"./" + i + ".webp"} alt="" />
                   <b>
                     {name(i)}
                     <ArrowUpRight size={19} />
@@ -358,7 +358,7 @@ export default function MakeU() {
               <section className="guide">
                 {index >= 0 ? (
                   <>
-                    <img src={"/" + index + ".webp"} alt="" />
+                    <img src={"./" + index + ".webp"} alt="" />
                     <h3>{name(index)}</h3>
                     <button className="back" onClick={() => go(3)}>
                       {t("更换妆容", "Change look")} →
@@ -490,7 +490,7 @@ export default function MakeU() {
                                 .scrollIntoView({ block: "center" });
                           }}
                         >
-                          <img src={"/" + i + ".webp"} alt="" />
+                          <img src={"./" + i + ".webp"} alt="" />
                           {name(i)}
                         </button>
                       ))}

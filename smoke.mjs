@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage();
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(process.env.SITE_URL ? 120000 : 10000);
   const failures = [];
   page.on("pageerror", (e) => failures.push(e.message));
   page.on("request", (r) => {
     if (r.method() === "POST") failures.push("Unexpected photo transmission");
   });
-  await page.goto("http://127.0.0.1:" + (process.env.PORT || 3000));
+  await page.goto(process.env.SITE_URL || "http://127.0.0.1:" + (process.env.PORT || 3000));
   const el = (s) => page.locator(s);
   await el(".heart").first().click();
   await el(".tools button").first().click();
