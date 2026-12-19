@@ -1,0 +1,21 @@
+{
+  "name": "makeu",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "node build.mjs && node server.mjs",
+    "start": "node server.mjs",
+    "build": "node build.mjs",
+    "test": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.5.0",
+    "lucide-react": "1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "^1.66.1"
+  }
+}

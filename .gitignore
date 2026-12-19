@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env*
+!.env.example
+public/wasm/
+*.log
+test-output/
+dist/
