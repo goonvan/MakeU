@@ -6,3 +6,4 @@ public/wasm/
 *.log
 test-output/
 dist/
+offline/
