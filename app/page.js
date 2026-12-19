@@ -39,6 +39,7 @@ export default function MakeU() {
     [strength, setStrength] = useState(80),
     [split, slide] = useState(45),
     [zoom, focus] = useState(-1);
+  const [slow, setSlow] = useState(false);
   const [percent, progress] = useState(0);
   const retry = useRef(null);
   const input = useRef(),
@@ -70,6 +71,12 @@ export default function MakeU() {
     prepare().catch(() => {});
     return off;
   }, [studio]);
+  useEffect(() => {
+    setSlow(false);
+    if (!studio || percent === 100) return;
+    const timer = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(timer);
+  }, [studio, percent === 100]);
   function go(n, i = -1) {
     retry.current = null;
     ticket.current++;
@@ -387,6 +394,29 @@ export default function MakeU() {
                     </aside>
                   )}
                 </button>
+                {location.hostname === "goonvan.github.io" &&
+                  (slow || percent < 0) &&
+                  percent !== 100 && (
+                    <aside>
+                      <a
+                        className="black"
+                        href="https://makeu-studio.workspace-957326.chatgpt.site/?v=3"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t(
+                          "加载慢？打开备用站",
+                          "Slow connection? Open alternate site",
+                        )}
+                      </a>
+                      <p>
+                        {t(
+                          "照片不会自动转移，请在新页面重新选择。",
+                          "Choose your photo again on the new site.",
+                        )}
+                      </p>
+                    </aside>
+                  )}
                 {percent < 0 && (
                   <aside role="alert">
                     {t(
