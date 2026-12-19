@@ -20,6 +20,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { looks, scan, paint } from "./engine";
+import { prepare, watch } from "./model";
 import Cloud from "./Cloud";
 import { tips, reasons } from "./tips";
 
@@ -38,6 +39,8 @@ export default function MakeU() {
     [strength, setStrength] = useState(80),
     [split, slide] = useState(45),
     [zoom, focus] = useState(-1);
+  const [percent, progress] = useState(0);
+  const retry = useRef(null);
   const input = useRef(),
     ticket = useRef(0);
   const t = (a, b) => (en ? b : a),
@@ -61,7 +64,14 @@ export default function MakeU() {
   useEffect(() => {
     document.documentElement.lang = en ? "en" : "zh-CN";
   }, [en]);
+  useEffect(() => {
+    if (!studio) return;
+    const off = watch(progress);
+    prepare().catch(() => {});
+    return off;
+  }, [studio]);
   function go(n, i = -1) {
+    retry.current = null;
     ticket.current++;
     loading(false);
     visit(n);
@@ -85,13 +95,15 @@ export default function MakeU() {
     } catch {}
   }
   async function upload(file) {
-    if (!file) return;
+    if (!file || busy) return;
+    retry.current = file;
     let id = ++ticket.current;
     loading(true);
     fail("");
     try {
       const result = await scan(file);
       if (id !== ticket.current) return;
+      retry.current = null;
       setFace(result);
       if (index < 0 || diagnosis) choose(result.rec);
     } catch (e) {
@@ -315,46 +327,85 @@ export default function MakeU() {
           />
           {!face ? (
             <div className="columns">
-              <button
-                disabled={busy}
-                className="drop"
-                onClick={() => input.current.click()}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  upload(e.dataTransfer.files[0]);
-                }}
-              >
-                {busy ? <RefreshCw className="spin" /> : <Upload size={34} />}
-                <strong>
-                  {busy
-                    ? t("正在定位面部特征…", "Mapping your face…")
-                    : diagnosis
-                      ? t("上传带妆照", "Upload a makeup photo")
-                      : t("上传素颜照", "Upload a bare-face photo")}
-                </strong>
-                <span>JPG / PNG / WebP · 15 MB</span>
-                {error && (
+              <div className="upload-box">
+                <button
+                  disabled={busy}
+                  className="drop"
+                  onClick={() => input.current.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    upload(e.dataTransfer.files[0]);
+                  }}
+                >
+                  {busy ? <RefreshCw className="spin" /> : <Upload size={34} />}
+                  <strong>
+                    {busy
+                      ? percent < 100
+                        ? t("正在准备人脸模型…", "Preparing model…")
+                        : t("正在定位面部特征…", "Mapping your face…")
+                      : diagnosis
+                        ? t("上传带妆照", "Upload a makeup photo")
+                        : t("上传素颜照", "Upload a bare-face photo")}
+                  </strong>
+                  <span>JPG / PNG / WebP · 15 MB</span>
+                  {percent >= 0 && percent < 100 && (
+                    <>
+                      <progress value={percent} max="100" />
+                      <span aria-live="polite">
+                        {percent >= 96
+                          ? t("正在启动模型", "Starting model")
+                          : t("加载人脸模型", "Loading model")}{" "}
+                        · {percent}%
+                      </span>
+                      <span>
+                        {t(
+                          "首次约 7 MB，加载时可以选照片",
+                          "About 7 MB initially. Choose a photo anytime.",
+                        )}
+                      </span>
+                    </>
+                  )}
+                  {error && percent >= 0 && (
+                    <aside role="alert">
+                      {{
+                        file: t("无法读取图片", "Unreadable image"),
+                        size: t("图片超过 15 MB", "Image exceeds 15 MB"),
+                        face: t(
+                          "请确保照片中有且仅有一张清晰人脸。",
+                          "Use a photo with one clear face.",
+                        ),
+                        front: t(
+                          "请靠近镜头并正视前方",
+                          "Move closer and face the camera",
+                        ),
+                      }[error] ||
+                        t(
+                          "模型加载失败，请刷新重试。",
+                          "Model unavailable. Refresh and retry.",
+                        )}
+                    </aside>
+                  )}
+                </button>
+                {percent < 0 && (
                   <aside role="alert">
-                    {{
-                      file: t("无法读取图片", "Unreadable image"),
-                      size: t("图片超过 15 MB", "Image exceeds 15 MB"),
-                      face: t(
-                        "请确保照片中有且仅有一张清晰人脸。",
-                        "Use a photo with one clear face.",
-                      ),
-                      front: t(
-                        "请靠近镜头并正视前方",
-                        "Move closer and face the camera",
-                      ),
-                    }[error] ||
-                      t(
-                        "模型加载失败，请刷新重试。",
-                        "Model unavailable. Refresh and retry.",
-                      )}
+                    {t(
+                      "人脸模型加载失败，请检查网络。",
+                      "Model unavailable. Check your network.",
+                    )}
+                    <button
+                      className="black"
+                      onClick={() => {
+                        fail("");
+                        if (retry.current) upload(retry.current);
+                        else prepare().catch(() => {});
+                      }}
+                    >
+                      {t("继续加载", "Retry")}
+                    </button>
                   </aside>
                 )}
-              </button>
+              </div>
               <section className="guide">
                 {index >= 0 ? (
                   <>

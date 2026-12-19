@@ -6,7 +6,7 @@ export const looks = [
   ["暖阳珊瑚", "Coral Sun", "#e45137", "#ff6237", "#bc6834", 0.35],
   ["上扬猫眼", "Cat Eye", "#bc6473", "#ea9388", "#724845", 1],
 ];
-let detector;
+import { prepare } from "./model";
 export async function scan(file) {
   if (file.size > 15 * 1024 * 1024) throw Error("size");
   const img = await createImageBitmap(file).catch(() => null);
@@ -18,15 +18,13 @@ export async function scan(file) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   img.close();
-  if (!detector) {
-    const { FilesetResolver, FaceLandmarker } =
-      await import("@mediapipe/tasks-vision");
-    detector = await FaceLandmarker.createFromOptions(
-      await FilesetResolver.forVisionTasks(new URL("./wasm", document.baseURI).href),
-      { baseOptions: { modelAssetPath: new URL("./face.task", document.baseURI).href }, numFaces: 2 },
-    );
-  }
-  const faces = detector.detect(canvas).faceLandmarks;
+  const detector = await prepare();
+  const input = document.createElement("canvas");
+  const ratio = Math.min(1, 720 / Math.max(canvas.width, canvas.height));
+  input.width = canvas.width * ratio;
+  input.height = canvas.height * ratio;
+  input.getContext("2d").drawImage(canvas, 0, 0, input.width, input.height);
+  const faces = detector.detect(input).faceLandmarks;
   if (faces.length !== 1) throw Error("face");
   const p = faces[0].map((v) => [v.x * canvas.width, v.y * canvas.height]);
   const d = (a, b) => Math.hypot(p[a][0] - p[b][0], p[a][1] - p[b][1]);

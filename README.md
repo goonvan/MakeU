@@ -19,7 +19,7 @@ npm run dev
 
 ## 功能与边界
 
-- 使用自然光下无遮挡的单人正面照片，支持 JPEG、PNG、WebP，最大 15 MB。工作图长边最多 1440 像素。首次使用会从本站加载模型和 WASM。
+- 使用自然光下无遮挡的单人正面照片，支持 JPEG、PNG、WebP，最大 15 MB。工作图长边最多 1440 像素。进入试妆或诊断页面开始加载模型。支持流式解压的现代浏览器会并行加载约 7.2 MB 的 gzip 分片，在可用时写入本地缓存。旧浏览器依然使用原始资源。运行 node model-test.mjs 可以模拟断网重试及缓存复用。
 - 本地 AI 使用人脸关键点。基于照片局部色彩、明暗和比例的规则选择六款妆容之一，Canvas 按面部位置绘制效果。诊断给出底妆、眉、眼、腮红、唇和修容的分区建议。光线、姿势、发丝和肤色均可能影响结果。仅供试色参考，无法准确分离原有化妆品和自然肤色。
 - 拖动中线对比、放大局部、调整强度和分区开关，保存完整 JPEG。浏览器仅持久化语言与收藏编号。切换页面会卸载工作照片。
 - 趋势库为 2026 年 12 月人工整理，非实时抓取。参考 Who What Wear 的[眼妆](https://www.whowhatwear.com/beauty/makeup/winter-eyeshadow-trends-2026)和[腮红](https://www.whowhatwear.com/beauty/makeup/winter-2026-blush-trends)报道。妆容参数在 app/engine.js，分类在 app/page.js。人像为 AI 生成的风格参考。

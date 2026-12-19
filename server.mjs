@@ -16,6 +16,7 @@ const types = {
   ".css": "text/css",
   ".wasm": "application/wasm",
   ".webp": "image/webp",
+  ".bin": "application/octet-stream",
   ".task": "application/octet-stream",
   ".txt": "text/plain",
 };
