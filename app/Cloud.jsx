@@ -1,10 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { looks, readPhoto } from "./engine";
 import { Download } from "lucide-react";
-const local = ["127.0.0.1","localhost"].includes(location.hostname);
-export const endpoint = local ? "/api/makeup" : location.hostname === "makeu.top" ? __API__ : "";
+const endpoint = "/api/makeup";
 
-export function Direct({ en, diagnosis, index }) {
+export function Direct({ en, diagnosis, index, expired }) {
   const [photo, set] = useState("");
   const [look, choose] = useState(Math.max(0,index));
   const [error, fail] = useState(false);
@@ -17,7 +16,7 @@ export function Direct({ en, diagnosis, index }) {
   const t = (a,b)=>en?b:a;
   const [quota, update] = useState(null);
   useEffect(() => {
-    if (local) return;
+
     let active = true;
     const refresh = () => fetch(endpoint,{cache:"no-store",redirect:"error"})
       .then(r=>r.ok?r.json():Promise.reject())
@@ -29,11 +28,11 @@ export function Direct({ en, diagnosis, index }) {
     return ()=>{active=false;clearTimeout(midnight);window.removeEventListener("focus",refresh)};
   },[]);
   return <div className="direct">
-    {!local && <div className="allowance" aria-live="polite">
+    <div className="allowance" aria-live="polite">
       <strong>{quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("每天免费 3 次","3 free uses a day")}</strong>
-      <small>{t("试妆与诊断共用 3 次，北京时间零点刷新。本机模式不限次。","3 shared uses for try-on and analysis. Resets at midnight Beijing time. Unlimited on device.")}</small>
-    </div>}
-    {!photo && <p>{t("无需下载人脸模型。选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Skip the model download. Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>}
+      <small>{t("试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for try-on and analysis. Resets at midnight Beijing time.")}</small>
+    </div>
+    {!photo && <p>{t("选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>}
 
     <label className={photo ? "picked-cloud" : ""} ref={preview}>
       {photo && <img src={photo} alt={t("原图","Original")} />}
@@ -52,9 +51,9 @@ export function Direct({ en, diagnosis, index }) {
       </select>
     </label>}
     {photo && <>
-      <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} direct/>
+      <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
     </>}
-    {!local && <small>{t("确认后，照片经中国香港服务器发送给 MiniMax。使用 Cookie 计次，同一网络有防刷限制。","After confirmation, photos go to MiniMax via Hong Kong. Cookies count uses. Network limits apply.")}</small>}
+    <small>{t("确认后，照片经中国香港服务器发送给 MiniMax。按账号计次，同一网络有防刷限制。","After confirmation, photos go to MiniMax via Hong Kong. Uses count per account. Network limits apply.")}</small>
   </div>
 }
 
@@ -73,33 +72,25 @@ function CloudProgress({ label }) {
   </div>;
 }
 
-export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, direct }) {
+export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired }) {
 
-  const [ready, enable] = useState(false),
+  const ready = "MiniMax",
     [result, set] = useState(null),
     [state, status] = useState("");
   const t = (a, b) => (en ? b : a);
-  useEffect(() => {
-    if (!local) { if (endpoint && direct) enable("MiniMax"); return; }
-    fetch("/api/makeup")
-      .then((r) => r.json())
-      .then((v) => enable(v.enabled && v.provider))
-      .catch(() => {});
-  }, []);
   const action = useRef(null);
   useEffect(() => {
-    if (direct && ready) action.current?.scrollIntoView({block:"center"});
-  },[direct,ready,result]);
-  if (!ready) return direct ? <p>{t("未连接云端服务，可以切换至本机模式。","Cloud unavailable. Switch to on-device mode.")}</p> : null;
+    action.current?.scrollIntoView({block:"center"});
+  },[result]);
   const messages = {
-    daily:t("今日 3 次已用完，明天再来，或切换到本机模式。","Daily limit reached. Try tomorrow or switch to on-device mode."),
-    network:t("当前网络试用次数已达上限，可切换到本机模式。","Network trial limit reached. Use on-device mode."),
-    capacity:t("云端今日试用名额已满，本机模式仍可使用。","All cloud trials are taken today. On-device mode is available."),
+    daily:t("今日 3 次已用完，明天再来。","Daily limit reached. Try tomorrow."),
+    network:t("当前网络试用次数已达上限。","Network trial limit reached."),
+    capacity:t("云端今日试用名额已满。","All cloud trials are taken today."),
     busy:t("云端正在处理请求，请稍等 30 秒再试。","Cloud busy. Try again in 30 seconds."),
     cookie:t("请允许本站使用 Cookie 后刷新页面。","Allow cookies and reload."),
     auth:t("云端模型认证失败，请联系站点管理员。","Model authentication failed. Contact the site owner."),
     denied:t("模型服务拒绝了请求，请联系站点管理员。","The model service denied this request."),
-    balance:t("模型额度不足，请先使用本机模式。","Model credits exhausted. Try on-device mode."),
+    balance:t("模型额度不足，请稍后再试。","Model credits exhausted. Please retry later."),
     rate:t("模型服务繁忙，请稍后再试。","Model service busy. Try again later."),
     timeout:t("分析超时，请稍后重试。","Analysis timed out. Try again later."),
     connection:t("云端暂时无法连接模型，请稍后再试。","Cannot reach the model service."),
@@ -107,30 +98,20 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
     provider:t("模型暂时无法完成分析，请稍后重试。","The model could not complete this analysis."),
     error:t("云端请求失败，请检查网络或稍后再试。","Cloud unavailable. Check your network or retry later."),
   };
-  const limit = !local && quota?.remaining === 0;
+  const limit = quota?.remaining === 0;
   const progress = {
     checking: t("正在检查剩余次数", "Checking free uses"),
     generating: t("正在分析并生成效果图", "Analyzing and generating preview"),
     receiving: t("正在接收结果", "Receiving results"),
   }[state];
   async function run() {
-    if (
-      !confirm(!local ? t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial.") : t(
-          "将原图发送至 " +
-            ready +
-            " 进行分析和生成，可能产生 API 费用。继续吗？",
-          "Send your original image to " +
-            ready +
-            " for analysis and generation? API charges may apply.",
-        ),
-      )
-    )
-      return;
+    if (!confirm(t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial."))) return;
     lock?.(true);
     try {
-      if (!local) {
+      {
         status("checking");
         const check = await fetch(endpoint,{cache:"no-store",redirect:"error"});
+        if(check.status===401) return expired();
         if (!check.ok) throw Error();
         const q = await check.json();
         update(q);
@@ -143,9 +124,10 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photo, en, index, diagnosis, provider: ready }),
       });
+      if(r.status===401) return expired();
       if (r.ok) status("receiving");
       const data = await r.json();
-      if (!local && Number.isInteger(data.remaining)) update(data);
+      if (Number.isInteger(data.remaining)) update(data);
       if (!r.ok) return status(data.reason || "error");
       set(data);
       status("");
@@ -155,7 +137,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
   }
   return (
     <section className="cloud" ref={action}>
-      {(!direct || result) && <>
+      {result && <>
       <h3>{t("云端精修", "Cloud refinement")}</h3>
       <small>
         {t(
@@ -185,8 +167,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
         </>
       ) : progress ? <CloudProgress label={progress} /> : (
         <button className="black start-makeup" onClick={run} disabled={limit}>
-          {direct ? (diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on"))
-            : t("用 " + ready + " 分析并生成", "Refine with " + ready + "")}
+          {diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
         </button>
       )}
       {!result && !progress && <aside role="status">{messages[limit ? "daily" : state] || ""}</aside>}

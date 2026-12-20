@@ -13,7 +13,7 @@ const types = {
 const compressed = new Map();
 const server = createServer(async (req, res) => {
   const path = req.url.split("?")[0];
-  if (path === "/api/makeup" || path === "/health") return makeup(req, res);
+  if (path === "/api/account" || path === "/api/makeup" || path === "/health") return makeup(req, res);
   const file = path === "/" ? "/index.html" : path;
   const type = types[extname(file)];
   if (!["HEAD", "GET"].includes(req.method) || !type ||

@@ -59,7 +59,7 @@ export async function generate(req, reserve) {
         !photo.startsWith("data:image/jpeg;base64,/9j/") ||
         photo.length % 4 !== 3)
       throw Error("invalid");
-    reserve();
+    await reserve();
   }
   const look = [
     "dewy rose blush and nude lips",

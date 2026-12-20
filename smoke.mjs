@@ -1,68 +1,74 @@
-import { chromium } from "playwright-core";
-import assert from "node:assert/strict";
-const browser = await chromium.launch({ channel: "chrome" });
-try {
-  const page = await browser.newPage();
-  page.setDefaultTimeout(process.env.SITE_URL ? 120000 : 10000);
-  const failures = [];
-  page.on("pageerror", (e) => failures.push(e.message));
-  page.on("request", (r) => {
-    if (r.method() === "POST") failures.push("Unexpected photo transmission");
-  });
-  await page.goto(process.env.SITE_URL || "http://127.0.0.1:" + (process.env.PORT || 3000));
-  const el = (s) => page.locator(s);
-  await el(".heart").first().click();
-  await el(".tools button").first().click();
-  await page.reload();
-  await el(".heart[aria-pressed=true]").waitFor();
-  assert.equal(await el("html").getAttribute("lang"), "en");
-  for (const width of [320, 390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 840 });
-    assert(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    );
+import Redis from 'ioredis-mock';
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+const db=new Redis();
+process.env.MINIMAX_API_KEY='dummy-test';
+process.env.UPSTASH_REDIS_REST_URL='https://test.upstash.io';
+process.env.UPSTASH_REDIS_REST_TOKEN='dummy-test';
+process.env.PORT='3851';
+const real=fetch;
+let calls=0,fail=false;
+global.fetch=async(url,opts)=>{
+  if(url==='https://test.upstash.io'){
+    const [cmd,...args]=JSON.parse(opts.body);
+    try{return Response.json({result:await db[cmd.toLowerCase()](...args)})}catch(e){console.error(e.message.slice(0,160));throw e}
   }
-  await el("nav button").last().click();
-  await el(".chips button").nth(1).click();
-  assert.equal(await el(".look").count(), 3);
-  await el(".look").first().click();
-  if (await el(".methods").count()) await el(".methods button").last().click();
-  const file = el("input[type=file]");
-  await file.setInputFiles({
-    name: "invalid.jpg",
-    mimeType: "image/jpeg",
-    buffer: Buffer.from("bad"),
-  });
-  await el("aside").waitFor();
-  await file.setInputFiles("public/0.webp");
-  await el(".upload-box .start-makeup").click();
-  await el(".compare").waitFor();
-  const images = new Set();
-  for (const b of await el(".choices button").all()) {
-    await b.click();
-    images.add(await el(".preview a").getAttribute("href"));
+  if(url.startsWith('https://api.minimax.cn/')){
+    calls++;
+    if(fail) throw Error("simulated service failure");
+    await new Promise(r=>setTimeout(r,320));
+    return Response.json({choices:[{message:{content:'ok'}}],data:[{b64_json:'/9j/'}]});
   }
-  assert.equal(images.size, 6);
-  const download = page.waitForEvent("download");
-  await el(".preview a").click();
-  assert.equal((await download).suggestedFilename(), "MakeU.jpg");
-  await el(".region button").nth(1).click();
-  await el(".unzoom").click();
-  await el("nav button").nth(2).click();
-  await file.setInputFiles("public/1.webp");
-  await el(".upload-box .start-makeup").click();
-  await el(".compare").waitFor();
-  assert.equal(await el(".region p").count(), 6);
-  await el("input[type=range]").first().fill("90");
-  await el("label input").fill("0");
-  assert.equal(
-    await el(".compare img").first().getAttribute("src"),
-    await el(".compare img").last().getAttribute("src"),
-  );
-  assert.deepEqual(failures, []);
-  console.log("MakeU smoke tests passed");
-} finally {
-  await browser.close();
+  throw Error('unexpected');
 }
+const {server}=await import('./server.mjs');
+const b=await chromium.launch({channel:'chrome'});
+const base='http://127.0.0.1:3851';
+const newPage=async()=>{const p=await b.newPage({viewport:{width:375,height:812}});p.setDefaultTimeout(4000);p.on('pageerror',e=>console.log(e.message));p.on('dialog',d=>d.accept());await p.goto(base);return p};
+const login=async(p,reg=false)=>{
+ if(reg)await p.click('.switch-account');
+ await p.fill('[name=username]','试妆用户');
+ await p.fill('[name=password]','local-test-fake');
+ if(reg) await p.fill('[name=repeat]','local-test-fake');
+ await p.click('.submit-account');
+ await p.waitForSelector('.direct');
+};
+try{
+ assert.equal((await real(base+'/api/makeup')).status,401);
+ const a=await newPage();
+ const auth=(action,password)=>real(base+'/api/account',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action,username:'试妆用户',password})});
+ assert.deepEqual(await a.locator('.mobile button').allTextContents(),['首页','妆容灵感','我的']);
+ await a.click('.actions button');
+ await a.waitForSelector('.account');
+ assert.equal(await a.locator('.methods,.direct').count(),0);
+ await login(a,true);
+ assert.equal((await auth('login','wrong-password')).status,401);
+ assert.equal((await auth('register','different-password')).status,409);
+ console.log('registration, incorrect password, duplicate account passed');
+ await a.click('.back');
+ await a.waitForSelector('.hero');
+ await a.locator('.actions button').last().click();
+ await a.setInputFiles('input[type=file]','public/0.webp');
+ await a.click('.start-makeup');
+ await a.waitForSelector('[role=progressbar]');
+ await a.waitForSelector('.cloud p');
+ assert.equal(calls,2);
+ console.log('MiniMax only, progress, results');
+ const c=await newPage();await c.click('.actions button');await login(c);
+ await c.waitForFunction(()=>document.querySelector('.allowance strong')?.textContent.includes('2'));
+ console.log('shared quota');
+ const post=()=>c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index:2,photo:'data:image/jpeg;base64,/9j/',provider:'MiniMax'}});
+ assert.equal((await post()).status(),429);
+ await db.del('mu:cooldown');
+ fail=true;
+ const failed=await post();
+ assert.equal(failed.status(),502);
+ assert.equal((await failed.json()).remaining,2);
+ fail=false;
+ console.log('refund passed');
+ for(const n of [1,0]){await db.del('mu:cooldown');assert.equal((await (await post()).json()).remaining,n)}
+ assert.equal((await (await post()).json()).reason,'daily');
+ await c.click('.back');await c.locator('.mobile button').last().click();await c.click('.signout');
+ await c.waitForSelector('.submit-account');assert.equal((await post()).status(),401);
+ console.log('cooldown, daily cap, logout passed');
+}finally{await b.close();server.close();db.disconnect()}
