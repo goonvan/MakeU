@@ -1,6 +1,7 @@
 import Redis from 'ioredis-mock';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 const db=new Redis();
 process.env.MINIMAX_API_KEY='dummy-test';
 process.env.UPSTASH_REDIS_REST_URL='https://test.upstash.io';
@@ -51,6 +52,9 @@ try{
  await a.setInputFiles('input[type=file]','public/0.webp');
  await a.click('.start-makeup');
  await a.waitForSelector('[role=progressbar]');
+ const bar=a.getByRole('progressbar');
+ assert(Number(await bar.getAttribute('aria-valuenow'))<100);
+ await a.waitForSelector('[role=progressbar][aria-valuenow="100"]');
  await a.waitForSelector('.cloud p');
  assert.equal(calls,2);
  console.log('MiniMax only, progress, results');
@@ -68,6 +72,22 @@ try{
  console.log('refund passed');
  for(const n of [1,0]){await db.del('mu:cooldown');assert.equal((await (await post()).json()).remaining,n)}
  assert.equal((await (await post()).json()).reason,'daily');
+ const grant='mu:unlimited:'+createHash('sha256').update('试妆用户').digest('hex');
+ await db.set(grant,'1');
+ await db.del('mu:cooldown');
+ const unlimited=await post();
+ assert.equal(unlimited.status(),200);
+ assert.equal((await unlimited.json()).unlimited,true);
+ assert.equal((await (await post()).json()).reason,'busy');
+ await c.reload();
+ await c.locator('.mobile button').last().click();
+ await c.getByText(/不限次数/).waitFor();
+ await c.locator('.mobile button').first().click();
+ await c.click('.actions button');
+ await c.getByText(/不限次数/).waitFor();
+ await db.del(grant);
+ assert.equal((await (await post()).json()).reason,'daily');
+ console.log('private unlimited grant, cooldown, profile, revocation passed');
  await c.click('.back');await c.locator('.mobile button').last().click();await c.click('.signout');
  await c.waitForSelector('.submit-account');assert.equal((await post()).status(),401);
  console.log('cooldown, daily cap, logout passed');

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { UserRound, ArrowRight } from "lucide-react";
 
 export async function session(action = "", fields = {}) {
@@ -16,6 +16,16 @@ export default function Account({t,user,onChange,intent}) {
   const [register,toggle] = useState(false);
   const [busy,lock] = useState(false);
   const [error,fail] = useState("");
+  const [allowance, setAllowance] = useState(null);
+  useEffect(() => {
+    setAllowance(null);
+    if (!user) return;
+    const controller = new AbortController();
+    fetch("/api/makeup",{cache:"no-store",signal:controller.signal})
+      .then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted)setAllowance(data)})
+      .catch(()=>{});
+    return ()=>controller.abort();
+  },[user]);
   const messages = {
     invalid:t("用户名或密码不正确","Incorrect username or password"),
     taken:t("该用户名已注册，请登录或更换用户名","Username taken. Sign in or choose another name."),
@@ -40,7 +50,9 @@ export default function Account({t,user,onChange,intent}) {
   return <form className="account" onSubmit={submit}>
     <div className="identity"><span><UserRound size={22}/></span>
       <div><h3>{user || (register?t("创建账号","Create account"):t("登录 MakeU","Sign in to MakeU"))}</h3>
-      <p>{intent && !user ? t("登录后继续","Sign in to continue · ")+intent :
+      <p>{user ? (allowance?.unlimited ? t("试妆与诊断 · 不限次数","Unlimited try-ons and analysis") :
+        allowance ? t("今日还可免费使用 "+allowance.remaining+" 次",allowance.remaining+" free uses left today") : t("已登录","Signed in")) :
+        intent ? t("登录后继续","Sign in to continue · ")+intent :
         t("试妆与诊断每天共享 3 次免费额度","3 free try-ons or analyses per day")}</p></div>
     </div>
     {!user && <fieldset key={String(register)} disabled={busy}>

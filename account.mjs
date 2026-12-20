@@ -92,7 +92,11 @@ export async function trial(req,user) {
   const resetAt = (day+1)*86400000-28800000;
   const prefix = "mu:day:"+day+":";
   const keys = [prefix+"user:"+hash(user),prefix+"net:"+network(req,day),prefix+"total","mu:cooldown"];
-  const [used,shared,total,cooling] = await redis("MGET",...keys);
+  const access = "mu:unlimited:"+hash(user.toLowerCase());
+  const [used,shared,total,cooling,grant] = await redis("MGET",...keys,access);
+  if(grant==="1") return {
+    reason:cooling?"busy":"", info:{unlimited:true,remaining:null}, keys,access
+  };
   const info = {remaining:Math.max(0,3-Number(used)),resetAt};
   const reason = used>=3?"daily":shared>=6?"network":total>=10?"capacity":cooling?"busy":"";
   return {reason,info,keys};
@@ -111,11 +115,21 @@ for i=1,3 do
 end
 return 0`;
 export async function reserve(quota) {
+  if(quota.info.unlimited) {
+    // Verify the private grant again at reservation time. Keep the shared cooldown.
+    const allowed = await redis("EVAL",`
+      if redis.call('get',KEYS[1]) ~= '1' then return 0 end
+      if redis.call('set',KEYS[2],'1','NX','EX',30) then return 1 end
+      return 0`,2,quota.access,quota.keys[3]);
+    if(allowed!==1) throw Object.assign(Error("limit"),{limit:"busy"});
+    return;
+  }
   const reason = await redis("EVAL",reserveScript,4,...quota.keys,3,6,10);
   if(reason) throw Object.assign(Error("limit"),{limit:["","daily","network","capacity","busy"][reason]});
   quota.info.remaining--;
 }
 export async function refund(quota) {
+  if(quota.info.unlimited) return;
   await redis("DECR",quota.keys[0]);
   quota.info.remaining++;
 }

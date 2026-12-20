@@ -29,8 +29,8 @@ export function Direct({ en, diagnosis, index, expired }) {
   },[]);
   return <div className="direct">
     <div className="allowance" aria-live="polite">
-      <strong>{quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("每天免费 3 次","3 free uses a day")}</strong>
-      <small>{t("试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for try-on and analysis. Resets at midnight Beijing time.")}</small>
+      <strong>{quota?.unlimited ? t("试妆与诊断 · 不限次数","Unlimited try-ons and analysis") : quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("正在查询额度…","Checking access…")}</strong>
+      <small>{quota?.unlimited ? t("两次提交请间隔至少 30 秒。","Please wait 30 seconds between submissions.") : t("试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for try-on and analysis. Resets at midnight Beijing time.")}</small>
     </div>
     {!photo && <p>{t("选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>}
 
@@ -53,22 +53,29 @@ export function Direct({ en, diagnosis, index, expired }) {
     {photo && <>
       <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
     </>}
-    <small>{t("确认后，照片经中国香港服务器发送给 MiniMax。按账号计次，同一网络有防刷限制。","After confirmation, photos go to MiniMax via Hong Kong. Uses count per account. Network limits apply.")}</small>
+    <small>{t("确认后，照片经中国香港服务器发送给 MiniMax。","After confirmation, photos go to MiniMax via Hong Kong.")}</small>
   </div>
 }
 
-function CloudProgress({ label }) {
+function CloudProgress({ label, phase, en }) {
   const [seconds, tick] = useState(0);
   useEffect(() => {
     const start = performance.now();
     const timer = setInterval(() => tick(Math.floor((performance.now() - start) / 1000)), 1000);
     return () => clearInterval(timer);
   }, []);
+  // MiniMax returns complete responses. Reserve the last few points for actual delivery.
+  const percent = phase === "done" ? 100 : phase === "receiving" ? 98 :
+    phase === "checking" ? Math.min(5, 1 + seconds) :
+    Math.min(95, Math.floor(96 - 90 * Math.exp(-seconds / 34)));
+  const value = (phase === "done" ? "" : en ? "Est. " : "预计 ") + percent + "%";
   return <div className="cloud-progress">
-    <div><span role="status">{label}</span>
-      <span>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
+    <div><span role="status">{label}</span><b>{value}</b></div>
+    <div className="cloud-track" role="progressbar" aria-label={label}
+      aria-valuenow={percent} aria-valuetext={value} aria-valuemin={0} aria-valuemax={100}>
+      <div style={{width:percent+"%"}} />
     </div>
-    <div className="cloud-track" role="progressbar" aria-label={label} />
+    <div className="elapsed">{en ? "Elapsed " : "已用时 "}{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</div>
   </div>;
 }
 
@@ -102,10 +109,11 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
   const progress = {
     checking: t("正在检查剩余次数", "Checking free uses"),
     generating: t("正在分析并生成效果图", "Analyzing and generating preview"),
+    done: t("分析完成", "Analysis complete"),
     receiving: t("正在接收结果", "Receiving results"),
   }[state];
   async function run() {
-    if (!confirm(t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial."))) return;
+    if (!confirm(quota?.unlimited ? t("同意将这张照片发送给 MiniMax？本账号不限次数。","Send this photo to MiniMax? Unlimited uses.") : t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial."))) return;
     lock?.(true);
     try {
       {
@@ -127,8 +135,11 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
       if(r.status===401) return expired();
       if (r.ok) status("receiving");
       const data = await r.json();
-      if (Number.isInteger(data.remaining)) update(data);
+      if (data.unlimited || Number.isInteger(data.remaining)) update({remaining:data.remaining,unlimited:data.unlimited});
       if (!r.ok) return status(data.reason || "error");
+      if (!data.advice) return status("empty");
+      status("done");
+      await new Promise(resolve=>setTimeout(resolve,550));
       set(data);
       status("");
     } catch {
@@ -165,7 +176,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
             </a>
           )}
         </>
-      ) : progress ? <CloudProgress label={progress} /> : (
+      ) : progress ? <CloudProgress label={progress} phase={state} en={en} /> : (
         <button className="black start-makeup" onClick={run} disabled={limit}>
           {diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
         </button>

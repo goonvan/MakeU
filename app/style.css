@@ -788,9 +788,9 @@ a {
 .cloud-progress{margin:16px 0 4px;min-height:52px;padding:6px 0;color:#712b50;font-size:15px;font-weight:600}
 .cloud-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
 .cloud-track{margin-top:10px;height:9px;background:#eadbe2;border-radius:10px;overflow:hidden}
-.cloud-track::before{content:"";display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#bf809b,#712b50);animation:cloud-sweep 1.8s ease-in-out infinite alternate}
-@keyframes cloud-sweep{to{transform:translateX(138%)}}
-@media(prefers-reduced-motion:reduce){.cloud-track::before{animation:none;width:100%;background:repeating-linear-gradient(120deg,#975071 0 8px,#bf809b 8px 16px)}}
+.cloud-track>div{height:100%;border-radius:inherit;background:linear-gradient(90deg,#bf809b,#712b50);transition:width .32s ease-out}
+.cloud-progress .elapsed{margin-top:7px;color:#77596a;font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.cloud-track>div{transition:none}}
 .direct .cloud aside{margin-top:10px}
 .direct>small{margin:14px 0 0}
 @media(max-width:740px){.direct{padding:4px}.direct .picked-cloud img,.drop.picked img{max-height:26vh}}
