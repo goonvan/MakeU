@@ -12,7 +12,7 @@ export function Direct({ en, diagnosis, index }) {
   const t = (a,b)=>en?b:a;
   return <div className="direct">
     <p>{t("无需下载人脸模型。选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Skip the model download. Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>
-    {!local && <p>{t("云端试用需要访问码，照片将经新加坡服务器转发。不想上传可选本机模式。","Access code required. Photos transit Singapore. Choose on-device mode to keep photos local.")}</p>}
+    {!local && <p>{t("云端试用需要访问码，照片将经中国香港服务器转发。不想上传可选本机模式。","Access code required. Photos transit Hong Kong. Choose on-device mode to keep photos local.")}</p>}
     <label>{diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
       <input type="file" disabled={reading} accept="image/jpeg,image/png,image/webp" onChange={async e=>{
         const file=e.target.files[0]; if(!file)return;
