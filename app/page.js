@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { looks, scan, paint } from "./engine";
 import { prepare, watch } from "./model";
-import Cloud from "./Cloud";
+import Cloud, { Direct, endpoint } from "./Cloud";
 import { tips, reasons } from "./tips";
 
 const all = Array(6).fill(true);
@@ -39,6 +39,7 @@ export default function MakeU() {
     [strength, setStrength] = useState(80),
     [split, slide] = useState(45),
     [zoom, focus] = useState(-1);
+  const [online, mode] = useState(Boolean(endpoint && endpoint !== "/api/makeup"));
   const [slow, setSlow] = useState(false);
   const [percent, progress] = useState(0);
   const retry = useRef(null);
@@ -66,17 +67,17 @@ export default function MakeU() {
     document.documentElement.lang = en ? "en" : "zh-CN";
   }, [en]);
   useEffect(() => {
-    if (!studio) return;
+    if (!studio || online || (endpoint && !busy && !face && percent===0)) return;
     const off = watch(progress);
     prepare().catch(() => {});
     return off;
-  }, [studio]);
+  }, [studio, online, busy, !!face]);
   useEffect(() => {
     setSlow(false);
-    if (!studio || percent === 100) return;
+    if (!studio || online || (endpoint && !busy && percent===0) || percent === 100) return;
     const timer = setTimeout(() => setSlow(true), 12000);
     return () => clearTimeout(timer);
-  }, [studio, percent === 100]);
+  }, [studio, online, busy, percent === 100]);
   function go(n, i = -1) {
     retry.current = null;
     ticket.current++;
@@ -322,6 +323,13 @@ export default function MakeU() {
             {nav[0]}
           </button>
           <h2>AI {nav[page]}</h2>
+          {endpoint && !face && <div className="methods">
+            {[true,false].map(v=><button key={String(v)} disabled={busy}
+              aria-pressed={online===v} onClick={()=>mode(v)}>
+              {v?t("MiniMax 云端","MiniMax Cloud"):t("本机试妆","On device")}
+            </button>)}
+          </div>}
+          {online ? <Direct key={page+"-"+index} {...{en,diagnosis,index}} /> : <>
           <input
             hidden
             type="file"
@@ -356,7 +364,7 @@ export default function MakeU() {
                         : t("上传素颜照", "Upload a bare-face photo")}
                   </strong>
                   <span>JPG / PNG / WebP · 15 MB</span>
-                  {percent >= 0 && percent < 100 && (
+                  {(!endpoint || busy || percent > 0) && percent >= 0 && percent < 100 && (
                     <>
                       <progress value={percent} max="100" />
                       <span aria-live="polite">
@@ -634,6 +642,7 @@ export default function MakeU() {
               </section>
             </div>
           )}
+          </>}
         </main>
       )}
       <footer className="wrap">MakeU　·　AI MAKEUP STUDIO</footer>

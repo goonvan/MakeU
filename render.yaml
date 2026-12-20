@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: makeu-api-goonvan
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: node --check backend.mjs && node --check models.mjs
+    startCommand: node backend.mjs
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_VERSION
+        value: "24.14.0"
+      - key: MINIMAX_API_KEY
+        sync: false
+      - key: MAKEU_ACCESS_CODE
+        sync: false

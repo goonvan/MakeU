@@ -26,7 +26,7 @@ const out = await build({
   outdir: "offline",
   loader: { ".js": "jsx" },
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"', __ASSETS__: "{}" },
+  define: { __API__: JSON.stringify(""), "process.env.NODE_ENV": '"production"', __ASSETS__: "{}" },
   plugins: [
     {
       name: "offline",

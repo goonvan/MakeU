@@ -7,7 +7,7 @@ export const looks = [
   ["上扬猫眼", "Cat Eye", "#bc6473", "#ea9388", "#724845", 1],
 ];
 import { prepare } from "./model";
-export async function scan(file) {
+export async function readPhoto(file) {
   if (file.size > 15 * 1024 * 1024) throw Error("size");
   const img = await createImageBitmap(file).catch(() => null);
   if (!img) throw Error("file");
@@ -18,6 +18,11 @@ export async function scan(file) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   img.close();
+  return canvas;
+}
+export async function scan(file) {
+  const canvas = await readPhoto(file);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const detector = await prepare();
   const input = document.createElement("canvas");
   const ratio = Math.min(1, 720 / Math.max(canvas.width, canvas.height));

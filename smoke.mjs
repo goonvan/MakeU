@@ -28,6 +28,7 @@ try {
   await el(".chips button").nth(1).click();
   assert.equal(await el(".look").count(), 3);
   await el(".look").first().click();
+  if (await el(".methods").count()) await el(".methods button").last().click();
   const file = el("input[type=file]");
   await file.setInputFiles({
     name: "invalid.jpg",

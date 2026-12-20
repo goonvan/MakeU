@@ -27,9 +27,9 @@ npm run dev
 
 ## 可选云端精修
 
-MiniMax 国内站运行 `npm run minimax`，国际站运行 `npm run minimax -- --global`。按提示在本机终端输入新密钥并回车，输入不显示，不写入文件。打开 http://127.0.0.1:3010 ，完成本地试妆或诊断后，在结果下方确认云端请求。关闭终端结束服务。
+MiniMax 国内站运行 `npm run minimax`，国际站运行 `npm run minimax -- --global`。按提示在本机终端输入新密钥并回车，输入不显示，不写入文件。打开 http://127.0.0.1:3010 ，选择云端模式，选图并确认后发送，或切换到本机模式。关闭终端结束服务。
 
-也可为服务器配置 MINIMAX_API_KEY，优先于 OpenAI。默认国内站，MINIMAX_REGION=global 使用国际站。MiniMax-M3 读取工作照片并给出建议，MiniMax-H3-Image 参考同一张照片生成妆效。可分别用 MINIMAX_VISION_MODEL 和 MINIMAX_IMAGE_MODEL 指定兼容模型。两次请求可能分别计费。照片会发送至所选服务商，生成可能改变五官和构图。图像失败时仍显示已返回的建议。运行 `node cloud-test.mjs` 做离线接口测试，测试不调用付费服务。
+也可为服务器配置 MINIMAX_API_KEY，优先于 OpenAI。默认国内站，MINIMAX_REGION=global 使用国际站。MiniMax-M3.1-Flash 读取工作照片并给出建议，MiniMax-H3-Image 参考同一张照片生成妆效。可分别用 MINIMAX_VISION_MODEL 和 MINIMAX_IMAGE_MODEL 指定兼容模型。两次请求可能分别计费。照片会发送至所选服务商，生成可能改变五官和构图。图像失败时仍显示已返回的建议。运行 `node cloud-test.mjs` 做离线接口测试，测试不调用付费服务。
 
 使用 OpenAI 时，在启动服务器前通过私密环境配置 OPENAI_API_KEY，重启并刷新。不要把密钥提交到 Git。可用 VISION_MODEL、IMAGE_MODEL 覆盖默认的 gpt-4.1-mini 和 gpt-image-1.5。模型权限及费用由 API 账户决定。未配置时隐藏精修入口。
 
@@ -40,3 +40,9 @@ MiniMax 国内站运行 `npm run minimax`，国际站运行 `npm run minimax -- 
 ## 离线与同一 Wi-Fi 试用
 
 运行 npm run offline，使用支持 DecompressionStream 的现代浏览器打开 offline/MakeU.html。单文件内含模型、图片和运行程序，仅本地处理。部分手机文件预览器不执行 JavaScript。可在可信 Wi-Fi 下运行 node lan.mjs 电脑的局域网IPv4地址，手机浏览器打开终端显示的临时网址。一小时后自动关闭，仅提供静态页面。局域网 HTTP 无传输加密，不建议在公共网络使用。无需修改防火墙或开启路由器端口转发。
+
+## Render 免费试用后端
+
+使用 render.yaml 创建单个 Free 实例。只在 Render 的环境变量中填写 MINIMAX_API_KEY 和独立随机的 MAKEU_ACCESS_CODE（至少 16 位 ASCII，不能是 API 密钥）。请勿将二者写入代码、前端或日志。通过 /health 后将 MAKEU_PUBLIC_ENDPOINT 设为已核实的服务 HTTPS 地址加 /api/makeup，再运行 npm run build 并发布 dist，保留 gh-pages 的 CNAME。只有 makeu.top 会使用这个远端地址。
+
+后端仅转发照片，不写入磁盘。试用限制为同时 1 个请求、两次至少间隔 30 秒、每个 UTC 日最多 10 次。计数在进程内，重启会清空，不能作为硬性费用上限。正式运营前请核实套餐授权、持久化配额及照片处理政策。node backend-test.mjs 使用模拟数据验证访问控制与限流。

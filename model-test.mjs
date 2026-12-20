@@ -30,6 +30,7 @@ try {
   for (let i = 0; i < 2; i++) {
     await p.goto(url, { waitUntil: "domcontentloaded" });
     await p.locator(".actions button").nth(i).click();
+    if (await p.locator(".methods").count()) await p.locator(".methods button").last().click();
     const start = Date.now();
     await p.locator("input[type=file]").setInputFiles("public/0.webp");
     if (block) {

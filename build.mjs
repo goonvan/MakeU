@@ -34,6 +34,7 @@ await build({
   jsx: "automatic",
   minify: true,
   define: {
+    __API__: JSON.stringify(process.env.MAKEU_PUBLIC_ENDPOINT || ""),
     __ASSETS__: JSON.stringify(assets),
     "process.env.NODE_ENV": '"production"',
   },
