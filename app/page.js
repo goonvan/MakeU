@@ -268,7 +268,7 @@ export default function MakeU() {
             {(home ? ids.slice(0, 4) : ids).map((i) => (
               <article key={i}>
                 <button className="look" onClick={() => go(1, i)}>
-                  <img src={"./" + i + ".webp"} alt="" />
+                  <img loading="lazy" decoding="async" fetchPriority="low" src={"./" + i + ".webp"} alt="" />
                   <b>
                     {name(i)}
                     <ArrowUpRight size={19} />

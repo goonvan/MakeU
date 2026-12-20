@@ -3,10 +3,19 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><link rel="stylesheet" href="./site.css?v=7" /><link
+  /><meta name="description" content="MakeU 智能试妆与妆容诊断，上传一张照片，预览适合你的妆容。">
+  <link rel="preload" as="script" href="./site.js?v=8">
+  <link rel="stylesheet" href="./site.css?v=8" /><link
     rel="icon"
     href="data:,"
   /><title>MakeU</title>
-  <div id="root"></div>
-  <script src="./site.js?v=7"></script>
+  <div id="root">
+    <div style="background:#281526;color:#fff;min-height:100vh;text-align:center;padding:30vh 24px 0;box-sizing:border-box">
+      <b style="font:italic 44px Georgia,serif">MakeU</b>
+      <p style="font-size:15px">正在打开智能试妆与妆容诊断…</p>
+      <p id="retry" hidden>加载较慢，请<a href="./" style="color:#ffd5e2">重新加载</a>，或在手机浏览器打开。</p>
+    </div>
+  </div>
+  <script>setTimeout(function(){var hint=document.getElementById("retry");if(hint)hint.hidden=false},8000)</script>
+  <script src="./site.js?v=8"></script>
 </html>
