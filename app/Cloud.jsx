@@ -58,6 +58,21 @@ export function Direct({ en, diagnosis, index }) {
   </div>
 }
 
+function CloudProgress({ label }) {
+  const [seconds, tick] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    const timer = setInterval(() => tick(Math.floor((performance.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <div className="cloud-progress">
+    <div><span role="status">{label}</span>
+      <span>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
+    </div>
+    <div className="cloud-track" role="progressbar" aria-label={label} />
+  </div>;
+}
+
 export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, direct }) {
 
   const [ready, enable] = useState(false),
@@ -93,6 +108,11 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
     error:t("云端请求失败，请检查网络或稍后再试。","Cloud unavailable. Check your network or retry later."),
   };
   const limit = !local && quota?.remaining === 0;
+  const progress = {
+    checking: t("正在检查剩余次数", "Checking free uses"),
+    generating: t("正在分析并生成效果图", "Analyzing and generating preview"),
+    receiving: t("正在接收结果", "Receiving results"),
+  }[state];
   async function run() {
     if (
       !confirm(!local ? t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial.") : t(
@@ -107,21 +127,23 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
     )
       return;
     lock?.(true);
-    status("generating");
     try {
       if (!local) {
+        status("checking");
         const check = await fetch(endpoint,{cache:"no-store",redirect:"error"});
         if (!check.ok) throw Error();
         const q = await check.json();
         update(q);
         if (q.reason) return status(q.reason);
       }
+      status("generating");
       const r = await fetch(endpoint, {
         redirect: "error", signal: globalThis.AbortSignal?.timeout?.(480000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photo, en, index, diagnosis, provider: ready }),
       });
+      if (r.ok) status("receiving");
       const data = await r.json();
       if (!local && Number.isInteger(data.remaining)) update(data);
       if (!r.ok) return status(data.reason || "error");
@@ -161,16 +183,13 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
             </a>
           )}
         </>
-      ) : (
-        <>
-        <button className="black start-makeup" onClick={run} disabled={state === "generating" || limit}>
-          {state === "generating"
-            ? t("正在分析并生成，可能需要几分钟…", "Generating…")
-            : direct ? (diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on"))
+      ) : progress ? <CloudProgress label={progress} /> : (
+        <button className="black start-makeup" onClick={run} disabled={limit}>
+          {direct ? (diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on"))
             : t("用 " + ready + " 分析并生成", "Refine with " + ready + "")}
-        </button></>
+        </button>
       )}
-      {!result && <aside role="status">{messages[limit ? "daily" : state] || ""}</aside>}
+      {!result && !progress && <aside role="status">{messages[limit ? "daily" : state] || ""}</aside>}
     </section>
   );
 }
