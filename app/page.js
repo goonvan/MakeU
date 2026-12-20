@@ -19,7 +19,7 @@ import {
   Check,
   RefreshCw,
 } from "lucide-react";
-import { looks, scan, paint } from "./engine";
+import { looks, scan, paint, readPhoto } from "./engine";
 import { prepare, watch } from "./model";
 import Cloud, { Direct, endpoint } from "./Cloud";
 import { tips, reasons } from "./tips";
@@ -43,6 +43,30 @@ export default function MakeU() {
   const [slow, setSlow] = useState(false);
   const [percent, progress] = useState(0);
   const retry = useRef(null);
+  const [preview, previewPhoto] = useState("");
+  const [reading, readingPhoto] = useState(false);
+  const start = useRef(null);
+  useEffect(() => {
+    if (preview) start.current?.scrollIntoView({block: "center"});
+  }, [preview]);
+  async function selectPhoto(file) {
+    if (!file || busy || reading) return;
+    const id = ++ticket.current;
+    retry.current = null;
+    previewPhoto("");
+    fail("");
+    readingPhoto(true);
+    try {
+      const canvas = await readPhoto(file);
+      if (id !== ticket.current) return;
+      retry.current = file;
+      previewPhoto(canvas.toDataURL("image/jpeg",0.86));
+    } catch (e) {
+      if (id === ticket.current) fail(e.message === "size" ? "size" : "file");
+    } finally {
+      if (id === ticket.current) readingPhoto(false);
+    }
+  }
   const input = useRef(),
     ticket = useRef(0);
   const t = (a, b) => (en ? b : a),
@@ -81,6 +105,8 @@ export default function MakeU() {
   function go(n, i = -1) {
     retry.current = null;
     ticket.current++;
+    previewPhoto("");
+    readingPhoto(false);
     loading(false);
     visit(n);
     choose(i);
@@ -112,7 +138,9 @@ export default function MakeU() {
       const result = await scan(file);
       if (id !== ticket.current) return;
       retry.current = null;
+      previewPhoto("");
       setFace(result);
+      window.scrollTo(0,0);
       if (index < 0 || diagnosis) choose(result.rec);
     } catch (e) {
       if (id === ticket.current) fail(e.message);
@@ -324,7 +352,7 @@ export default function MakeU() {
           </button>
           <h2>AI {nav[page]}</h2>
           {endpoint && !face && <div className="methods">
-            {[true,false].map(v=><button key={String(v)} disabled={busy}
+            {[true,false].map(v=><button key={String(v)} disabled={busy || reading}
               aria-pressed={online===v} onClick={()=>mode(v)}>
               {v?t("MiniMax 云端","MiniMax Cloud"):t("本机试妆","On device")}
             </button>)}
@@ -336,7 +364,7 @@ export default function MakeU() {
             accept="image/jpeg,image/png,image/webp"
             ref={input}
             onChange={(e) => {
-              upload(e.target.files[0]);
+              selectPhoto(e.target.files[0]);
               e.target.value = "";
             }}
           />
@@ -344,18 +372,19 @@ export default function MakeU() {
             <div className="columns">
               <div className="upload-box">
                 <button
-                  disabled={busy}
-                  className="drop"
+                  disabled={busy || reading}
+                  className={preview ? "drop picked" : "drop"}
                   onClick={() => input.current.click()}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
-                    upload(e.dataTransfer.files[0]);
+                    selectPhoto(e.dataTransfer.files[0]);
                   }}
                 >
-                  {busy ? <RefreshCw className="spin" /> : <Upload size={34} />}
+                  {preview && <img src={preview} alt={t("原图","Original")} />}
+                  {busy || reading ? <RefreshCw className="spin" /> : <Upload size={preview ? 18 : 34} />}
                   <strong>
-                    {busy
+                    {reading ? t("正在读取照片…","Reading photo…") : preview && !busy ? t("更换照片","Change photo") : busy
                       ? percent < 100
                         ? t("正在准备人脸模型…", "Preparing model…")
                         : t("正在定位面部特征…", "Mapping your face…")
@@ -363,7 +392,7 @@ export default function MakeU() {
                         ? t("上传带妆照", "Upload a makeup photo")
                         : t("上传素颜照", "Upload a bare-face photo")}
                   </strong>
-                  <span>JPG / PNG / WebP · 15 MB</span>
+                  {!preview && <span>JPG / PNG / WebP · 15 MB</span>}
                   {(!endpoint || busy || percent > 0) && percent >= 0 && percent < 100 && (
                     <>
                       <progress value={percent} max="100" />
@@ -402,6 +431,11 @@ export default function MakeU() {
                     </aside>
                   )}
                 </button>
+                {preview && <button ref={start} className="black start-makeup" disabled={busy}
+                  onClick={() => upload(retry.current)}>
+                  <Sparkles size={19} />
+                  {busy ? t("正在分析…","Analyzing…") : diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
+                </button>}
                 {["makeu.top", "goonvan.github.io"].includes(location.hostname) &&
                   (slow || percent < 0) &&
                   percent !== 100 && (

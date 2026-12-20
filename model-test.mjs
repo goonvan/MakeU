@@ -33,6 +33,7 @@ try {
     if (await p.locator(".methods").count()) await p.locator(".methods button").last().click();
     const start = Date.now();
     await p.locator("input[type=file]").setInputFiles("public/0.webp");
+  await p.locator(".upload-box .start-makeup").click();
     if (block) {
       await p.locator(".upload-box aside button").waitFor();
       block = false;

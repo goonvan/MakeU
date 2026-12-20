@@ -37,6 +37,7 @@ try {
   });
   await el("aside").waitFor();
   await file.setInputFiles("public/0.webp");
+  await el(".upload-box .start-makeup").click();
   await el(".compare").waitFor();
   const images = new Set();
   for (const b of await el(".choices button").all()) {
@@ -51,6 +52,7 @@ try {
   await el(".unzoom").click();
   await el("nav button").nth(2).click();
   await file.setInputFiles("public/1.webp");
+  await el(".upload-box .start-makeup").click();
   await el(".compare").waitFor();
   assert.equal(await el(".region p").count(), 6);
   await el("input[type=range]").first().fill("90");

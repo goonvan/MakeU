@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { looks, readPhoto } from "./engine";
 import { Download } from "lucide-react";
 const local = ["127.0.0.1","localhost"].includes(location.hostname);
@@ -9,6 +9,11 @@ export function Direct({ en, diagnosis, index }) {
   const [look, choose] = useState(Math.max(0,index));
   const [error, fail] = useState(false);
   const [reading, load] = useState(false);
+  const [working, lock] = useState(false);
+  const preview = useRef(null);
+  useEffect(() => {
+    if(photo) preview.current?.scrollIntoView({block:"start"});
+  },[photo]);
   const t = (a,b)=>en?b:a;
   const [quota, update] = useState(null);
   useEffect(() => {
@@ -28,11 +33,13 @@ export function Direct({ en, diagnosis, index }) {
       <strong>{quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("每天免费 3 次","3 free uses a day")}</strong>
       <small>{t("试妆与诊断共用 3 次，北京时间零点刷新。本机模式不限次。","3 shared uses for try-on and analysis. Resets at midnight Beijing time. Unlimited on device.")}</small>
     </div>}
-    <p>{t("无需下载人脸模型。选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Skip the model download. Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>
-    {!local && <p>{t("照片经中国香港服务器转发。使用浏览器 Cookie 计次，同一网络有防刷限制。","Photos transit Hong Kong. Browser cookies count uses. Network limits apply.")}</p>}
-    <label>{diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
-      <input type="file" disabled={reading} accept="image/jpeg,image/png,image/webp" onChange={async e=>{
-        const file=e.target.files[0]; if(!file)return;
+    {!photo && <p>{t("无需下载人脸模型。选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Skip the model download. Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>}
+
+    <label className={photo ? "picked-cloud" : ""} ref={preview}>
+      {photo && <img src={photo} alt={t("原图","Original")} />}
+      {reading ? t("正在读取照片…","Reading photo…") : photo ? t("更换照片","Change photo") : diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
+      <input type="file" disabled={reading || working} accept="image/jpeg,image/png,image/webp" onChange={async e=>{
+        const file=e.target.files[0]; if(!file)return; e.target.value="";
         set(""); fail(false); load(true);
         try { set((await readPhoto(file)).toDataURL("image/jpeg",.9)); }
         catch {fail(true)} finally {load(false)}
@@ -40,17 +47,18 @@ export function Direct({ en, diagnosis, index }) {
     </label>
     {error && <aside>{t("请选择 15 MB 以内的有效图片","Choose an image under 15 MB")}</aside>}
     {!diagnosis && <label>{t("试妆风格","Look")}
-      <select value={look} onChange={e=>choose(Number(e.target.value))}>
+      <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
         {looks.map((l,i)=><option key={i} value={i}>{l[+en]}</option>)}
       </select>
     </label>}
-    {photo && <><img src={photo} alt={t("原图","Original")}/>
-      <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} direct/>
+    {photo && <>
+      <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} direct/>
     </>}
+    {!local && <small>{t("确认后，照片经中国香港服务器发送给 MiniMax。使用 Cookie 计次，同一网络有防刷限制。","After confirmation, photos go to MiniMax via Hong Kong. Cookies count uses. Network limits apply.")}</small>}
   </div>
 }
 
-export default function Cloud({ photo, en, index, diagnosis, quota, update, direct }) {
+export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, direct }) {
 
   const [ready, enable] = useState(false),
     [result, set] = useState(null),
@@ -63,6 +71,10 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
       .then((v) => enable(v.enabled && v.provider))
       .catch(() => {});
   }, []);
+  const action = useRef(null);
+  useEffect(() => {
+    if (direct && ready) action.current?.scrollIntoView({block:"center"});
+  },[direct,ready,result]);
   if (!ready) return direct ? <p>{t("未连接云端服务，可以切换至本机模式。","Cloud unavailable. Switch to on-device mode.")}</p> : null;
   const messages = {
     daily:t("今日 3 次已用完，明天再来，或切换到本机模式。","Daily limit reached. Try tomorrow or switch to on-device mode."),
@@ -94,6 +106,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
       )
     )
       return;
+    lock?.(true);
     status("generating");
     try {
       if (!local) {
@@ -116,17 +129,18 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
       status("");
     } catch {
       status("error");
-    }
+    } finally { lock?.(false); }
   }
   return (
-    <section className="cloud">
+    <section className="cloud" ref={action}>
+      {(!direct || result) && <>
       <h3>{t("云端精修", "Cloud refinement")}</h3>
       <small>
         {t(
           "使用原图和当前妆容方向独立生成，可能改变细节。仅在确认后发送原图。",
           "Generated from the original and chosen style. Details may vary. Sent only after confirmation.",
         )}
-      </small>
+      </small></>}
       {result ? (
         <>
           {result.image ? (
@@ -149,9 +163,10 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
         </>
       ) : (
         <>
-        <button className="black" onClick={run} disabled={state === "generating" || limit}>
+        <button className="black start-makeup" onClick={run} disabled={state === "generating" || limit}>
           {state === "generating"
             ? t("正在分析并生成，可能需要几分钟…", "Generating…")
+            : direct ? (diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on"))
             : t("用 " + ready + " 分析并生成", "Refine with " + ready + "")}
         </button></>
       )}

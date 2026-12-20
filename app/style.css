@@ -773,3 +773,18 @@ a {
 .allowance{display:grid;gap:4px;padding:15px 18px;border-radius:14px;color:#642643;background:#f9eff3}
 .allowance small{line-height:1.6}
 .cloud aside:empty{display:none}
+.direct label{display:block;margin-top:14px;font-weight:600}
+.direct .allowance small{margin:0}
+.direct .picked-cloud,.drop.picked{display:flex;flex-direction:column;align-items:center;gap:8px;color:#773352;font-size:15px;cursor:pointer;scroll-margin-top:18px}
+.direct .picked-cloud input{position:absolute;clip-path:inset(50%);width:1px;height:1px;padding:0;margin:0}
+.direct .picked-cloud:focus-within{outline:2px solid #773352}
+.drop.picked{padding:12px;min-height:0}
+.drop.picked strong{font-size:15px}
+.direct .picked-cloud img,.drop.picked img{display:block;margin:0 auto;object-fit:contain;width:100%;max-height:min(32vh,290px);border-radius:12px}
+.direct .cloud{margin:0;scroll-margin-bottom:100px}
+.direct select{margin-bottom:0}
+.studio .start-makeup{width:100%;min-height:52px;padding:14px;margin:16px 0 4px;background:#712b50;color:white;font-size:17px;font-weight:600;scroll-margin-bottom:100px}
+.studio .start-makeup:disabled{opacity:.6}
+.direct .cloud aside{margin-top:10px}
+.direct>small{margin:14px 0 0}
+@media(max-width:740px){.direct{padding:4px}.direct .picked-cloud img,.drop.picked img{max-height:26vh}}
