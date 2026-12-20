@@ -6,7 +6,7 @@ export default function Cloud({ photo, en, index, diagnosis }) {
     [state, status] = useState("");
   const t = (a, b) => (en ? b : a);
   useEffect(() => {
-    if (location.hostname.endsWith(".github.io")) return;
+    if (!["127.0.0.1", "localhost"].includes(location.hostname)) return;
     fetch("/api/makeup")
       .then((r) => r.json())
       .then((v) => enable(v.enabled && v.provider))

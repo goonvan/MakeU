@@ -394,7 +394,7 @@ export default function MakeU() {
                     </aside>
                   )}
                 </button>
-                {location.hostname === "goonvan.github.io" &&
+                {["makeu.top", "goonvan.github.io"].includes(location.hostname) &&
                   (slow || percent < 0) &&
                   percent !== 100 && (
                     <aside>

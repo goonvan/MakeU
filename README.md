@@ -1,8 +1,8 @@
 # MakeU
 
-[打开 MakeU 网页版](https://goonvan.github.io/MakeU/) · [备用入口](https://makeu-studio.workspace-957326.chatgpt.site/)
+[打开 MakeU 网页版](https://makeu.top/) · [备用入口](https://makeu-studio.workspace-957326.chatgpt.site/)
 
-GitHub Pages 从本仓库的 gh-pages 分支发布，main 分支保存源码。更新时重新构建并将 dist 内容和 .nojekyll 发布到 gh-pages 分支。公开站在浏览器内处理照片，云端精修仅在本地服务中可用。可设置 SITE_URL 为完整站点地址后运行 npm test 验证线上版本。
+GitHub Pages 从本仓库的 gh-pages 分支发布，main 分支保存源码。更新时重新构建并将干净构建的 dist 内容和 .nojekyll 发布到 gh-pages 分支，保留 CNAME 文件。其他镜像请排除 CNAME。公开站在浏览器内处理照片，云端精修仅在本地服务中可用。可设置 SITE_URL 为完整站点地址后运行 npm test 验证线上版本。
 
 免费中英文试妆与妆容诊断网站。首页采用深梅紫与玫瑰金，工作台使用白底对比视图。React、esbuild、Node.js 和 MediaPipe Face Landmarker。
 
