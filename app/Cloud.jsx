@@ -10,9 +10,26 @@ export function Direct({ en, diagnosis, index }) {
   const [error, fail] = useState(false);
   const [reading, load] = useState(false);
   const t = (a,b)=>en?b:a;
+  const [quota, update] = useState(null);
+  useEffect(() => {
+    if (local) return;
+    let active = true;
+    const refresh = () => fetch(endpoint,{cache:"no-store",redirect:"error"})
+      .then(r=>r.ok?r.json():Promise.reject())
+      .then(q=>{if(active) update(q)})
+      .catch(()=>{if(active) update(null)});
+    refresh();
+    const midnight = setTimeout(refresh, 86400000 - ((Date.now()+28800000)%86400000)+1000);
+    window.addEventListener("focus",refresh);
+    return ()=>{active=false;clearTimeout(midnight);window.removeEventListener("focus",refresh)};
+  },[]);
   return <div className="direct">
+    {!local && <div className="allowance" aria-live="polite">
+      <strong>{quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("每天免费 3 次","3 free uses a day")}</strong>
+      <small>{t("试妆与诊断共用 3 次，北京时间零点刷新。本机模式不限次。","3 shared uses for try-on and analysis. Resets at midnight Beijing time. Unlimited on device.")}</small>
+    </div>}
     <p>{t("无需下载人脸模型。选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Skip the model download. Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>
-    {!local && <p>{t("云端试用需要访问码，照片将经中国香港服务器转发。不想上传可选本机模式。","Access code required. Photos transit Hong Kong. Choose on-device mode to keep photos local.")}</p>}
+    {!local && <p>{t("照片经中国香港服务器转发。使用浏览器 Cookie 计次，同一网络有防刷限制。","Photos transit Hong Kong. Browser cookies count uses. Network limits apply.")}</p>}
     <label>{diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
       <input type="file" disabled={reading} accept="image/jpeg,image/png,image/webp" onChange={async e=>{
         const file=e.target.files[0]; if(!file)return;
@@ -28,13 +45,13 @@ export function Direct({ en, diagnosis, index }) {
       </select>
     </label>}
     {photo && <><img src={photo} alt={t("原图","Original")}/>
-      <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} direct/>
+      <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} direct/>
     </>}
   </div>
 }
 
-export default function Cloud({ photo, en, index, diagnosis, direct }) {
-  const [code, change] = useState("");
+export default function Cloud({ photo, en, index, diagnosis, quota, update, direct }) {
+
   const [ready, enable] = useState(false),
     [result, set] = useState(null),
     [state, status] = useState("");
@@ -47,10 +64,18 @@ export default function Cloud({ photo, en, index, diagnosis, direct }) {
       .catch(() => {});
   }, []);
   if (!ready) return direct ? <p>{t("未连接云端服务，可以切换至本机模式。","Cloud unavailable. Switch to on-device mode.")}</p> : null;
+  const messages = {
+    daily:t("今日 3 次已用完，明天再来，或切换到本机模式。","Daily limit reached. Try tomorrow or switch to on-device mode."),
+    network:t("当前网络试用次数已达上限，可切换到本机模式。","Network trial limit reached. Use on-device mode."),
+    capacity:t("云端今日试用名额已满，本机模式仍可使用。","All cloud trials are taken today. On-device mode is available."),
+    busy:t("云端正在处理请求，请稍等 30 秒再试。","Cloud busy. Try again in 30 seconds."),
+    cookie:t("请允许本站使用 Cookie 后刷新页面。","Allow cookies and reload."),
+    error:t("云端请求失败，请检查网络或稍后再试。","Cloud unavailable. Check your network or retry later."),
+  };
+  const limit = !local && quota?.remaining === 0;
   async function run() {
     if (
-      !confirm(
-        t(
+      !confirm(!local ? t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial.") : t(
           "将原图发送至 " +
             ready +
             " 进行分析和生成，可能产生 API 费用。继续吗？",
@@ -63,16 +88,23 @@ export default function Cloud({ photo, en, index, diagnosis, direct }) {
       return;
     status("busy");
     try {
+      if (!local) {
+        const check = await fetch(endpoint,{cache:"no-store",redirect:"error"});
+        if (!check.ok) throw Error();
+        const q = await check.json();
+        update(q);
+        if (q.reason) return status(q.reason);
+      }
       const r = await fetch(endpoint, {
         redirect: "error", signal: AbortSignal.timeout(480000),
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(!local && {"X-MakeU-Code":code}) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photo, en, index, diagnosis, provider: ready }),
       });
-      if (r.status === 401) return status("code");
-      if (r.status === 429) return status("limit");
-      if (!r.ok) throw Error();
-      set(await r.json());
+      const data = await r.json();
+      if (!local && Number.isInteger(data.remaining)) update(data);
+      if (!r.ok) return status(data.reason || "error");
+      set(data);
       status("");
     } catch {
       status("error");
@@ -94,7 +126,7 @@ export default function Cloud({ photo, en, index, diagnosis, direct }) {
           ) : (
             <aside>
               {t(
-                "分析已完成，图片生成失败。请检查图像模型权限和余额。",
+                "分析已完成，效果图未生成。以下是本次建议。",
                 "Analysis complete. Image generation failed. Check access and billing.",
               )}
             </aside>
@@ -109,25 +141,13 @@ export default function Cloud({ photo, en, index, diagnosis, direct }) {
         </>
       ) : (
         <>
-        {!local && <input type="password" aria-label="MakeU" autoComplete="off"
-          placeholder={t("MakeU 访问码（请勿填写 API 密钥）","MakeU access code, never an API key")}
-          value={code} onChange={e=>change(e.target.value.trim())}/>}
-        <button className="black" onClick={run} disabled={state === "busy" || (!local && (!code || code.startsWith("sk-")))}>
+        <button className="black" onClick={run} disabled={state === "busy" || limit}>
           {state === "busy"
             ? t("正在分析并生成，可能需要几分钟…", "Generating…")
             : t("用 " + ready + " 分析并生成", "Refine with " + ready + "")}
         </button></>
       )}
-      {state==="limit" && <aside>{t("正在处理其他请求或已到限额，请稍后再试。","Busy or quota reached. Try later.")}</aside>}
-      {state==="code" && <aside>{t("访问码不正确","Invalid access code")}</aside>}
-      {state === "error" && (
-        <aside>
-          {t(
-            "生成失败，请检查模型权限、余额与网络。",
-            "Failed. Check model access, billing and connection.",
-          )}
-        </aside>
-      )}
+      {!result && <aside role="status">{messages[limit ? "daily" : state] || ""}</aside>}
     </section>
   );
 }

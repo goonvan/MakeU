@@ -41,8 +41,8 @@ MiniMax 国内站运行 `npm run minimax`，国际站运行 `npm run minimax -- 
 
 运行 npm run offline，使用支持 DecompressionStream 的现代浏览器打开 offline/MakeU.html。单文件内含模型、图片和运行程序，仅本地处理。部分手机文件预览器不执行 JavaScript。可在可信 Wi-Fi 下运行 node lan.mjs 电脑的局域网IPv4地址，手机浏览器打开终端显示的临时网址。一小时后自动关闭，仅提供静态页面。局域网 HTTP 无传输加密，不建议在公共网络使用。无需修改防火墙或开启路由器端口转发。
 
-## Render 免费试用后端
+## 香港云端试用
 
-使用 render.yaml 创建单个 Free 实例。只在 Render 的环境变量中填写 MINIMAX_API_KEY 和独立随机的 MAKEU_ACCESS_CODE（至少 16 位 ASCII，不能是 API 密钥）。请勿将二者写入代码、前端或日志。通过 /health 后将 MAKEU_PUBLIC_ENDPOINT 设为已核实的服务 HTTPS 地址加 /api/makeup，再运行 npm run build 并发布 dist，保留 gh-pages 的 CNAME。只有 makeu.top 会使用这个远端地址。
+用 package-hk.ps1 构建香港区 Web 函数包。通过 node fc.mjs 启动，端口 9000。仅在函数环境变量中配置 MINIMAX_API_KEY。前端与 API 同源，域名为 makeu.top。试妆和诊断共用每天 3 次，按北京时间零点重置。返回分析建议消耗一次，即使效果图生成失败。未返回建议的模型错误退还浏览器次数。
 
-后端仅转发照片，不写入磁盘。试用限制为同时 1 个请求、两次至少间隔 30 秒、每个 UTC 日最多 10 次。计数在进程内，重启会清空，不能作为硬性费用上限。正式运营前请核实套餐授权、持久化配额及照片处理政策。node backend-test.mjs 使用模拟数据验证访问控制与限流。
+签名 Cookie 保存当天次数。每个服务进程还限制同一个网络地址每天 6 次、总计 10 次、同时一个请求、两次至少相隔 30 秒。网络地址以当天的摘要计数。服务重启不清除用户 Cookie，但会清空内存记录，多个实例也不共享内存。清除 Cookie 或更换设备可能绕过个人次数限制。该功能用于匿名试用，无法替代账号、共享数据库和供应商侧预算限制。请在试用额度到期前检查计费。运行 node backend-test.mjs 验证接口。

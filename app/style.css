@@ -769,3 +769,7 @@ a {
 .direct img{display:block;max-height:65vh;max-width:100%;object-fit:contain;margin:15px auto;border-radius:12px}
 .direct .black{margin-top:16px;width:100%}
 .direct button:disabled{opacity:.55}
+
+.allowance{display:grid;gap:4px;padding:15px 18px;border-radius:14px;color:#642643;background:#f9eff3}
+.allowance small{line-height:1.6}
+.cloud aside:empty{display:none}
