@@ -86,7 +86,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
       )
     )
       return;
-    status("busy");
+    status("generating");
     try {
       if (!local) {
         const check = await fetch(endpoint,{cache:"no-store",redirect:"error"});
@@ -96,7 +96,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
         if (q.reason) return status(q.reason);
       }
       const r = await fetch(endpoint, {
-        redirect: "error", signal: AbortSignal.timeout(480000),
+        redirect: "error", signal: globalThis.AbortSignal?.timeout?.(480000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photo, en, index, diagnosis, provider: ready }),
@@ -141,8 +141,8 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
         </>
       ) : (
         <>
-        <button className="black" onClick={run} disabled={state === "busy" || limit}>
-          {state === "busy"
+        <button className="black" onClick={run} disabled={state === "generating" || limit}>
+          {state === "generating"
             ? t("正在分析并生成，可能需要几分钟…", "Generating…")
             : t("用 " + ready + " 分析并生成", "Refine with " + ready + "")}
         </button></>
