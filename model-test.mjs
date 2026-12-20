@@ -39,7 +39,7 @@ try {
       await p.locator(".upload-box aside").waitFor({ state: "hidden" });
     }
     await p
-      .locator(".compare,.upload-box aside")
+      .locator(".compare,.upload-box aside[role=alert]")
       .first()
       .waitFor({ timeout: 250000 });
     if (!(await p.locator(".compare").count()))
