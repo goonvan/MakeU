@@ -94,7 +94,12 @@ export async function makeup(req, res) {
     });
     reply(200, {...result,...quota.info});
   } catch (err) {
-    if (reserved) quota.refund();
+    if (reserved) {
+      quota.refund();
+      const detail = err.upstream || {reason: err.name === "TimeoutError" ? "timeout" :
+        err.message === "no analysis" ? "empty" : "connection"};
+      return reply(502, {...quota.info, ...detail});
+    }
     reply(err.message === "size" ? 413 :
       !reserved && (err.message === "invalid" || err instanceof SyntaxError) ? 400 : 502,quota.info);
   } finally { busy = false; }

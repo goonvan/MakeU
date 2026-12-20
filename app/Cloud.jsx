@@ -70,6 +70,14 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, dire
     capacity:t("云端今日试用名额已满，本机模式仍可使用。","All cloud trials are taken today. On-device mode is available."),
     busy:t("云端正在处理请求，请稍等 30 秒再试。","Cloud busy. Try again in 30 seconds."),
     cookie:t("请允许本站使用 Cookie 后刷新页面。","Allow cookies and reload."),
+    auth:t("云端模型认证失败，请联系站点管理员。","Model authentication failed. Contact the site owner."),
+    denied:t("模型服务拒绝了请求，请联系站点管理员。","The model service denied this request."),
+    balance:t("模型额度不足，请先使用本机模式。","Model credits exhausted. Try on-device mode."),
+    rate:t("模型服务繁忙，请稍后再试。","Model service busy. Try again later."),
+    timeout:t("分析超时，请稍后重试。","Analysis timed out. Try again later."),
+    connection:t("云端暂时无法连接模型，请稍后再试。","Cannot reach the model service."),
+    empty:t("未获得分析结果，请换一张清晰的正脸照。","No analysis returned. Try a clear, front-facing photo."),
+    provider:t("模型暂时无法完成分析，请稍后重试。","The model could not complete this analysis."),
     error:t("云端请求失败，请检查网络或稍后再试。","Cloud unavailable. Check your network or retry later."),
   };
   const limit = !local && quota?.remaining === 0;

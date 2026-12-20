@@ -1,5 +1,5 @@
 const mini = !!process.env.MINIMAX_API_KEY;
-const key = process.env.MINIMAX_API_KEY || process.env.OPENAI_API_KEY;
+const key = process.env.MINIMAX_API_KEY?.trim() || process.env.OPENAI_API_KEY;
 const provider = mini ? "MiniMax" : "OpenAI";
 const base = mini
   ? process.env.MINIMAX_REGION === "global"
@@ -18,8 +18,18 @@ async function requestModel(endpoint, body) {
     body: json ? JSON.stringify(body) : body,
     signal: AbortSignal.timeout(endpoint === "images/edits" ? 300000 : 90000),
   });
-  if (!r.ok) throw Error("provider");
-  return r.json();
+  const data = await r.json().catch(() => null);
+  const code = Number(data?.base_resp?.status_code || data?.error?.code || 0);
+  if (!r.ok || !data || data.error || code) {
+    const reason = r.status === 401 || code === 1004 ? "auth" :
+      r.status === 429 || code === 1002 ? "rate" :
+      code === 1008 || r.status === 402 ? "balance" :
+      r.status === 403 ? "denied" : "provider";
+    const err = Error("provider");
+    err.upstream = {reason, status:r.status, code:Number.isSafeInteger(code)?code:0};
+    throw err;
+  }
+  return data;
 }
 export async function generate(req, reserve) {
   let chunks = [],
