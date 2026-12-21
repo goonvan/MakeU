@@ -5,7 +5,7 @@ import { LookDetail } from "./Trends";
 import { MakeupControls } from "./Customize";
 import { HairControls, HairResult, HairCard, HairReport } from "./Hair";
 import { defaults, visible, preset, hairstyles } from "../hair.mjs";
-import { Download, ShieldCheck } from "lucide-react";
+import { Download, ShieldCheck, Plus } from "lucide-react";
 const endpoint = "/api/makeup";
 
 export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRecommendation }) {
@@ -44,7 +44,8 @@ export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRe
     </div>
 
     {hair && !photo && <p>{t("请选择光线均匀、能看清发顶和发尾的正面照。","Use a well-lit front photo showing your hair from roots to ends.")}</p>}
-    <label className={photo ? "picked-cloud" : ""} ref={preview}>
+    <label className={photo ? "picked-cloud" : "photo-upload"} ref={preview} aria-busy={reading}>
+      {!photo && !reading && <span className="upload-plus"><Plus size={36} strokeWidth={1.6} aria-hidden="true"/></span>}
       {photo && <img src={photo} alt={t("原图","Original")} />}
       {reading ? t("正在读取照片…","Reading photo…") : photo ? t("更换照片","Change photo") : hair?t("选择发型照片","Choose portrait"):diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
       <input id="photo-picker" type="file" disabled={reading || working} accept="image/jpeg,image/png,image/webp" onChange={async e=>{

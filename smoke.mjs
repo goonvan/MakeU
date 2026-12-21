@@ -141,7 +141,9 @@ try{
  await c.getByText('智能试发',{exact:true}).click();
  await c.getByText(/不限次数/).waitFor();
  await db.del('mu:cooldown');
- await c.setInputFiles('#photo-picker','public/0.webp');
+ const [chooser] = await Promise.all([c.waitForEvent('filechooser'), c.click('.upload-plus')]);
+ await chooser.setFiles('public/0.webp');
+ await c.waitForSelector('.picked-cloud img');
  await c.click('.start-makeup');
  await c.waitForSelector('.hair-result');
  assert.equal(await c.locator('.hair-result img').evaluate(img=>img.naturalWidth),1080);

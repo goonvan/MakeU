@@ -776,7 +776,33 @@ a {
 .direct label{display:block;margin-top:14px;font-weight:600}
 .direct .allowance small{margin:0}
 .direct .picked-cloud,.drop.picked{display:flex;flex-direction:column;align-items:center;gap:8px;color:#773352;font-size:15px;cursor:pointer;scroll-margin-top:18px}
-.direct .picked-cloud input{position:absolute;clip-path:inset(50%);width:1px;height:1px;padding:0;margin:0}
+.direct .photo-upload {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: clamp(164px, 23vh, 220px);
+  margin-bottom: 20px;
+  background: #fff9fb;
+  border: 1.5px dashed #cc9eb2;
+  border-radius: 20px;
+  color: #773352;
+  font-size: 15px;
+  cursor: pointer;
+}
+.upload-plus {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #f5e4ec;
+}
+.direct .photo-upload:hover { background: #fdf2f7; border-color: #995575 }
+.direct :is(.photo-upload,.picked-cloud):focus-within { outline: 2px solid #854668; outline-offset: 3px }
+.direct #photo-picker{position:absolute;clip-path:inset(50%);width:1px;height:1px;padding:0;margin:0}
 .direct .picked-cloud:focus-within{outline:2px solid #773352}
 .drop.picked{padding:12px;min-height:0}
 .drop.picked strong{font-size:15px}
