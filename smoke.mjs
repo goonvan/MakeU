@@ -8,6 +8,7 @@ process.env.UPSTASH_REDIS_REST_URL='https://test.upstash.io';
 process.env.UPSTASH_REDIS_REST_TOKEN='dummy-test';
 process.env.PORT='3851';
 const real=fetch;
+let fixture;
 let calls=0,fail=false,brief='',reviewed=false;
 global.fetch=async(url,opts)=>{
   if(url==='https://test.upstash.io'){
@@ -22,15 +23,15 @@ global.fetch=async(url,opts)=>{
       const content=JSON.parse(opts.body).messages[0].content;
       if(content.length===3)reviewed=true;
       if(content[0].text.includes('salon stylist'))return Response.json({choices:[{message:{content:JSON.stringify({praise:'lovely',advice:'tips',plan:'plan'})}}]});
-    } else brief=opts.body.get('prompt');
-    return Response.json({choices:[{message:{content:'ok'}}],data:[{b64_json:'/9j/'}]});
+    } else {brief=opts.body.get('prompt');assert.equal(opts.body.get('size'),'1080x1080');}
+    return Response.json({choices:[{message:{content:'ok'}}],data:[{b64_json:fixture.split(',')[1]}]});
   }
   throw Error('unexpected');
 }
 const {server}=await import('./server.mjs');
 const b=await chromium.launch({channel:'chrome'});
 const base='http://127.0.0.1:3851';
-const newPage=async()=>{const p=await b.newPage({viewport:{width:375,height:812}});p.setDefaultTimeout(4000);p.on('pageerror',e=>console.log(e.message));p.on('dialog',d=>d.accept());await p.goto(base);return p};
+const newPage=async()=>{const p=await b.newPage({viewport:{width:375,height:812}});p.setDefaultTimeout(10000);p.on('pageerror',e=>console.log(e.message));p.on('dialog',d=>d.accept());await p.goto(base);return p};
 const login=async(p,reg=false)=>{
  if(reg)await p.click('.switch-account');
  await p.fill('[name=username]','试妆用户');
@@ -42,6 +43,12 @@ const login=async(p,reg=false)=>{
 try{
  assert.equal((await real(base+'/api/makeup')).status,401);
  const a=await newPage();
+ fixture=await a.evaluate(async()=>{
+   const img=new Image();img.src='./0.webp';await img.decode();
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=1080;
+   canvas.getContext('2d').drawImage(img,0,0,1080,1080);
+   return canvas.toDataURL('image/jpeg',.9);
+ });
  const auth=(action,password)=>real(base+'/api/account',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action,username:'试妆用户',password})});
  assert.deepEqual(await a.locator('.mobile button').allTextContents(),['首页','妆容灵感','我的']);
  await a.click('.actions button');
@@ -70,7 +77,7 @@ try{
  const c=await newPage();await c.click('.actions button');await login(c);
  await c.waitForFunction(()=>document.querySelector('.allowance strong')?.textContent.includes('2'));
  console.log('shared quota');
- const post=()=>c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index:2,photo:'data:image/jpeg;base64,/9j/',provider:'MiniMax'}});
+ const post=()=>c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index:2,photo:fixture,provider:'MiniMax'}});
  assert.equal((await post()).status(),429);
  await db.del('mu:cooldown');
  fail=true;
@@ -99,7 +106,8 @@ try{
  await c.setInputFiles('#photo-picker','public/0.webp');
  await c.click('.start-makeup');
  await c.waitForSelector('.hair-result');
- assert(brief.includes('Recommend ONE') && reviewed);
+ assert.equal(await c.locator('.hair-result img').evaluate(img=>img.naturalWidth),1080);
+ assert(brief.includes('在原照片上局部修改头发') && reviewed);
  assert.equal(await c.locator('.hair-result h4').count(),3);
  await c.getByText('原发型',{exact:true}).click();
  await c.waitForSelector('.hair-result img[alt="原发型"]');
@@ -114,7 +122,7 @@ try{
  for(const value of ['Collarbone','S waves','High layers','Curtain bangs','Cocoa brown','Medium light','Cool','Behind the ears','Rose'])assert(brief.includes(value));
  assert(!brief.includes('ONLY makeup'));
  await db.del('mu:cooldown');
- const invalid=await c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index:0,photo:'data:image/jpeg;base64,/9j/',provider:'MiniMax',hair:{mode:'custom',bangs:'untrusted'}}});
+ const invalid=await c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index:0,photo:fixture,provider:'MiniMax',hair:{mode:'custom',bangs:'untrusted'}}});
  assert.equal(invalid.status(),400);
  console.log('navigation, hair recommendation, comparison, all custom settings, validation passed');
  await db.del(grant);

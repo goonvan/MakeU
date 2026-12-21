@@ -7,3 +7,4 @@ public/wasm/
 test-output/
 dist/
 offline/
+hair-runtime/

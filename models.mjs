@@ -1,3 +1,4 @@
+import {decode,dimensions,segment,composite,encode} from "./portrait.mjs";
 import { brief } from "./hair.mjs";
 const mini = !!process.env.MINIMAX_API_KEY;
 const key = process.env.MINIMAX_API_KEY?.trim() || process.env.OPENAI_API_KEY;
@@ -34,10 +35,10 @@ async function requestModel(endpoint, body) {
 }
 export async function generate(req, reserve) {
   let chunks = [],
-    size = 0;
+    received = 0;
   for await (const buf of req) {
-    size += buf.length;
-    if (size > 6000000) throw Error("size");
+    received += buf.length;
+    if (received > 6000000) throw Error("size");
     chunks.push(buf);
   }
   const {
@@ -58,6 +59,13 @@ export async function generate(req, reserve) {
     throw Error("invalid");
   const design = hair===undefined ? null : brief(hair);
   if(design && (!mini || diagnosis)) throw Error("invalid");
+  let source,size;
+  if(mini) {
+    try {
+      source=decode(photo);
+      size=dimensions(source).join("x");
+    } catch {throw Error("invalid")}
+  }
   if (reserve) {
     if (typeof diagnosis !== "boolean" || typeof en !== "boolean" ||
         !photo.startsWith("data:image/jpeg;base64,/9j/") ||
@@ -65,7 +73,7 @@ export async function generate(req, reserve) {
       throw Error("invalid");
     await reserve();
   }
-  if(design) return designHair(photo,design,en);
+  if(design) return designHair(photo,design,en,source,size);
   const look = [
     "dewy rose blush and nude lips",
     "retro deep red lip and subtle cat eye",
@@ -126,11 +134,11 @@ export async function generate(req, reserve) {
   if (!advice) throw Error("no analysis");
   const image = await editImage(photo, goal +
     " Edit ONLY makeup. Keep exact identity, proportions, pores, hair, clothing, expression, camera, framing, background and light. No text, graphics or split views. Use only cosmetic suggestions from these notes: " +
-    advice.slice(0,3000));
+    advice.slice(0,3000),size);
   return {advice,image};
 }
 
-async function editImage(photo,prompt) {
+async function editImage(photo,prompt,size) {
   const data = new FormData();
   data.set(
     "model",
@@ -139,6 +147,7 @@ async function editImage(photo,prompt) {
       : process.env.IMAGE_MODEL || "gpt-image-1.5",
   );
   if (mini) {
+    data.set("size",size);
     data.set("response_format", "b64_json");
     data.set("output_format", "jpeg");
   }
@@ -172,16 +181,28 @@ async function stylist(images, prompt, en) {
   return text;
 }
 
-async function designHair(photo,design,en) {
-  const text=await stylist([photo], "You are a thoughtful salon stylist. "+design+
-    " Return only a flat JSON object with exactly three string fields. praise: one warm, specific compliment about a visible styling strength, no generic flattery. advice: describe the original hair and two actionable ways to improve it including placement or styling technique, without criticizing the person. plan: one precise salon brief explaining length, texture and curl size, layers, fringe, color depth, undertone and highlights, tied to face outline, visible features and aesthetic. Be honest about obscured details. Do not claim to have seen a generated result.",en);
+async function designHair(photo,design,en,source,size) {
+  const originalMask=await segment(source);
+  const close=originalMask.n>14000;
+  const framing=close?"Very tight crop. Design for hair visible within this exact crop. Focus on hair color, face-framing strands and fringe; do not request a full hairstyle view, a bun, or any new pose. ":"";
+  const text=await stylist([photo], "You are a thoughtful salon stylist. "+design+framing+
+    " Return only a flat JSON object with exactly four string fields. edit: a short, literal description of only the desired visible hair texture, cut and colors in under 35 words for an image editor. No face, camera, pose or styling instructions outside the visible hair. praise: one warm, specific compliment about a visible styling strength, no generic flattery. advice: describe the original hair and two actionable ways to improve it including placement or styling technique, without criticizing the person. plan: one precise salon brief explaining length, texture and curl size, layers, fringe, color depth, undertone and highlights, tied to face outline, visible features and aesthetic. Be honest about obscured details. Do not claim to have seen a generated result.",en);
   let notes;
   try {notes=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1))} catch {throw Error("no analysis")}
   if(!["advice","plan","praise"].every(k=>typeof notes?.[k]==="string" && notes[k].trim())) throw Error("no analysis");
   const {praise,advice,plan}=notes;
-  const image=await editImage(photo,
-    "Photorealistic salon hairstyle try-on. Edit ONLY hair. Preserve exact face, features, skin, makeup, identity, pose, clothing, background, camera and light. Natural hairline and strand detail. One portrait, no text or collage. "+design+
-    " Use only hairstyle details from these notes, never override custom choices: "+plan.slice(0,1400));
+  const changes=typeof notes.edit==="string" && notes.edit.trim()?notes.edit.slice(0,380):plan.slice(0,500);
+  const candidate=await editImage(photo,
+    "在原照片上局部修改头发，原片构图和人物完全不动。"+(close?"保持现有面部特写和画面裁切，只改画框内可见的发丝，不扩图，不为了展示新发型而拉远镜头。":"")+
+    "头发改为："+(design.startsWith("Follow")?design:changes)+
+    "。原图眼睛、鼻尖、嘴唇、下巴在画面中的位置和大小固定，保持原有脸型、五官、表情、视线、妆容、光线、背景、拍摄角度。严禁转头、改变姿势、缩放或美颜。",size);
+  let image=null;
+  if(candidate) {
+    try {
+      const edited=decode(candidate);
+      image=encode(composite(source,originalMask,edited,await segment(edited)));
+    } catch {throw Error("alignment")}
+  }
   let review=null;
   if(image) {
     try {

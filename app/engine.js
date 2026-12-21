@@ -11,10 +11,11 @@ export async function readPhoto(file) {
   if (file.size > 15 * 1024 * 1024) throw Error("size");
   const img = await createImageBitmap(file).catch(() => null);
   if (!img) throw Error("file");
-  const canvas = document.createElement("canvas"),
-    scale = Math.min(1, 1440 / Math.max(img.width, img.height));
-  canvas.width = img.width * scale;
-  canvas.height = img.height * scale;
+  const short=Math.min(img.width,img.height),long=Math.max(img.width,img.height);
+  if (short<128 || long>3*short) {img.close();throw Error("file")}
+  const canvas = document.createElement("canvas"), scale = Math.min(1,1080/short);
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   img.close();

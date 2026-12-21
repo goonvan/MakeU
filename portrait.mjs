@@ -1,0 +1,139 @@
+import jpeg from "jpeg-js";
+import {readFile} from "node:fs/promises";
+
+let runtime;
+async function load() {
+  const ort=await import("./hair-runtime/ort.wasm.min.mjs");
+  ort.env.wasm.numThreads=1;
+  const bytes=await readFile(new URL("./hair-runtime/selfie.onnx",import.meta.url));
+  const session=await ort.InferenceSession.create(bytes,{logSeverityLevel:3});
+  return {session,ort};
+}
+const N=256, clamp=x=>Math.min(1,Math.max(0,x));
+function check(ok){if(!ok)throw Error("alignment")}
+
+export function decode(photo){
+  const bytes=Buffer.from(photo.split(",")[1],"base64");
+  return jpeg.decode(bytes,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:128});
+}
+export function dimensions({width,height}){
+  if(Math.min(width,height)<128 || Math.max(width,height)>3*Math.min(width,height)) throw Error("invalid");
+  const scale=1080/Math.min(width,height);
+  return [Math.round(width*scale),Math.round(height*scale)];
+}
+
+// All segmentation and registration stay on the server. The browser never fetches model weights.
+export async function segment(image){
+  const {session,ort}=await (runtime??=load());
+  const {width,height,data}=image;
+  const rgb=new Float32Array(N*N*3), lum=new Float32Array(N*N);
+  for(let i=0;i<N*N;i++){
+    const x=Math.floor((i%N+.5)*width/N), y=Math.floor(((i>>8)+.5)*height/N);
+    const p=(y*width+x)*4;
+    for(let c=0;c<3;c++)rgb[3*i+c]=data[p+c]/255;
+    lum[i]=(data[p]+2*data[p+1]+data[p+2])/4;
+  }
+  const input=new ort.Tensor("float32",rgb,[1,N,N,3]);
+  const output=(await session.run({input_29:input})).Identity;
+  const logits=output.data,hair=new Float32Array(N*N),face=new Float32Array(N*N);
+  let n=0,cx=0,cy=0,area=0;
+  for(let i=0;i<N*N;i++){
+    const p=i*6;
+    let max=-Infinity,sum=0;
+    for(let j=0;j<6;j++)max=Math.max(max,logits[p+j]);
+    for(let j=0;j<6;j++)sum+=Math.exp(logits[p+j]-max);
+    hair[i]=Math.exp(logits[p+1]-max)/sum;
+    face[i]=Math.exp(logits[p+3]-max)/sum;
+    area+=hair[i];
+    if(face[i]>.65){cx+=i%N;cy+=i>>8;n++}
+  }
+  input.dispose();output.dispose();
+  check(n>500 && area>120);
+  return {hair,face,lum,cx:cx/n,cy:cy/n,n};
+}
+
+// Match local facial contrast, never warp the source portrait. Only the candidate hair moves.
+function align(a,b){
+  const samples=[];
+  for(let y=4;y<252;y+=2)for(let x=4;x<252;x+=2){
+    const i=y*N+x;
+    if(a.face[i]>.8) samples.push([x-a.cx,y-a.cy,a.lum[i]]);
+  }
+  let best={score:-1};
+  function score(scale,dx,dy){
+    let count=0,ab=0,aa=0,bb=0,sa=0,sb=0;
+    for(const [x,y,v] of samples){
+      const u=Math.round(x*scale+dx),w=Math.round(y*scale+dy);
+      if(u<0||u>=N||w<0||w>=N||b.face[w*N+u]<.65)continue;
+      const z=b.lum[w*N+u];
+      ab+=v*z;aa+=v*v;bb+=z*z;sa+=v;sb+=z;count++;
+    }
+    if(!count || count<samples.length*.58)return;
+    const corr=(count*ab-sa*sb)/Math.sqrt((count*aa-sa*sa)*(count*bb-sb*sb));
+    const value=corr-.1*(1-count/samples.length)-.16*Math.abs(1-scale);
+    if(value>best.score)best={score:value,scale,dx,dy};
+  }
+  for(const scale of [1,.95,1.05,.9,1.1])
+    for(let y=-18;y<=18;y+=3)for(let x=-18;x<=18;x+=3)score(scale,a.cx+x,a.cy+y);
+  // The editor may add headroom around a close-up. Search at the new face scale
+  // and crop the hair back into the original frame rather than shrinking the face.
+  if(best.score<.78 && b.n && a.n){
+    const ratio=Math.sqrt(b.n/a.n);
+    for(let k=-4;k<=4;k++){
+      const scale=ratio+k*.05;
+      if(scale<.34||scale>1.32)continue;
+      for(let y=-20;y<=20;y+=4)for(let x=-16;x<=16;x+=4)
+        score(scale,b.cx+x,b.cy+y);
+    }
+  }
+  const base=best;
+  for(let j=-2;j<=2;j++)for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)
+    score(base.scale+j*.01,base.dx+x,base.dy+y);
+  check(best.score>.55);
+  return best;
+}
+function sample(arr,x,y,width,stride=1){
+  const i=(Math.floor(y)*width+Math.floor(x))*stride;
+  const u=x%1,v=y%1,j=i+width*stride;
+  return (arr[i]*(1-u)+arr[i+stride]*u)*(1-v)+(arr[j]*(1-u)+arr[j+stride]*u)*v;
+}
+export function composite(source,a,edited,b){
+  const [width,height]=dimensions(source);
+  check(Math.abs(edited.width/edited.height*height/width-1)<.025);
+  const {scale,dx,dy}=align(a,b);
+  const alpha=new Float32Array(N*N);
+  let usable=0;
+  for(let i=0;i<N*N;i++){
+    const x=(i%N-a.cx)*scale+dx, y=((i>>8)-a.cy)*scale+dy;
+    if(x<0||y<0||x>=255||y>=255)continue;
+    const added=sample(b.hair,x,y,N);
+    // Include the old silhouette for removed hair. Only confident new strands can cover skin.
+    const coverage=Math.max(a.hair[i],added);
+    const protect=clamp((a.face[i]-.12)*2)*clamp((.96-added)*5);
+    alpha[i]=clamp((coverage-.15)/.55)*(1-protect);
+    usable+=alpha[i]*added;
+  }
+  check(usable>100);
+  const data=Buffer.alloc(width*height*4,255);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const u=(x+.5)/width,v=(y+.5)/height;
+    const sx=Math.min(source.width-1.001,Math.max(0,u*source.width-.5));
+    const sy=Math.min(source.height-1.001,Math.max(0,v*source.height-.5));
+    const ex=Math.round(((u*N-.5-a.cx)*scale+dx+.5)*edited.width/N-.5);
+    const ey=Math.round(((v*N-.5-a.cy)*scale+dy+.5)*edited.height/N-.5);
+    const mask=ex<0||ey<0||ex>=edited.width||ey>=edited.height?0:
+      sample(alpha,Math.min(254.999,Math.max(0,u*N-.5)),Math.min(254.999,Math.max(0,v*N-.5)),N);
+    const p=(y*width+x)*4,q=(ey*edited.width+ex)*4;
+    const j=(Math.floor(sy)*source.width+Math.floor(sx))*4,k=j+source.width*4;
+    const fx=sx%1,fy=sy%1;
+    for(let c=0;c<3;c++){
+      const s=source.data;
+      const orig=((1-fx)*s[j+c]+fx*s[j+4+c])*(1-fy)+((1-fx)*s[k+c]+fx*s[k+4+c])*fy;
+      data[p+c]=Math.round(mask?orig*(1-mask)+mask*edited.data[q+c]:orig);
+    }
+  }
+  return {width,height,data};
+}
+export function encode(image){
+  return "data:image/jpeg;base64,"+jpeg.encode(image,92).data.toString("base64");
+}

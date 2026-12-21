@@ -35,7 +35,7 @@ export async function makeup(req,res,origin="https://makeu.top") {
       if(reserved){
         await refund(quota);
         const detail=err.upstream || {reason:err.name==="TimeoutError"?"timeout":
-          err.message==="no analysis"?"empty":"connection"};
+          err.message==="alignment"?"alignment":err.message==="no analysis"?"empty":"connection"};
         return reply(502,{...quota.info,...detail});
       }
       return reply(err.message==="size"?413:err.message==="invalid"||err instanceof SyntaxError?400:503,quota.info);

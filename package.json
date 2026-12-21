@@ -3,16 +3,18 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev": "node build.mjs && node server.mjs",
+    "dev": "node prepare-hair.mjs && node build.mjs && node server.mjs",
     "start": "node server.mjs",
     "build": "node build.mjs",
-    "test": "node build.mjs && node smoke.mjs",
+    "test": "node prepare-hair.mjs && node build.mjs && node portrait-test.mjs && node smoke.mjs",
     "minimax": "npm run build && node start-minimax.mjs",
     "offline": "node offline.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.5.0",
+    "jpeg-js": "^0.4.4",
     "lucide-react": "1.94.0",
+    "onnxruntime-web": "^1.22.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

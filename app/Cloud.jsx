@@ -49,7 +49,7 @@ export function Direct({ en, diagnosis, index, expired, hair }) {
         catch {fail(true)} finally {load(false)}
       }}/>
     </label>
-    {error && <aside>{t("请选择 15 MB 以内的有效图片","Choose an image under 15 MB")}</aside>}
+    {error && <aside>{t("请选择 15 MB 以内、短边至少 128 像素、长宽比不超过 3:1 的照片","Use an image under 15 MB, at least 128 px on both sides and at most 3:1")}</aside>}
     {hair && <HairControls t={t} en={en} disabled={working} value={design} change={change} photo={photo}/>}
     {untouched && <p>{t("至少调整一项造型或发色，再生成效果图。","Change at least one cut or color setting.")}</p>}
     {!hair && !diagnosis && <label>{t("试妆风格","Look")}
@@ -108,6 +108,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
     rate:t("模型服务繁忙，请稍后再试。","Model service busy. Try again later."),
     timeout:t("分析超时，请稍后重试。","Analysis timed out. Try again later."),
     connection:t("云端暂时无法连接模型，请稍后再试。","Cannot reach the model service."),
+    alignment:t("无法可靠对齐原图，未使用个人额度。请换一张头发和五官清晰的单人照。","Could not align the portrait. No personal use charged. Try a clear solo portrait."),
     empty:t("未获得分析结果，请换一张清晰的正脸照。","No analysis returned. Try a clear, front-facing photo."),
     provider:t("模型暂时无法完成分析，请稍后重试。","The model could not complete this analysis."),
     error:t("云端请求失败，请检查网络或稍后再试。","Cloud unavailable. Check your network or retry later."),
