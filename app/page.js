@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Scissors, Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight, ArrowLeft, House, Compass, UserRound } from "lucide-react";
+import { Scissors, Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight, ArrowLeft, House, Compass, UserRound, Venus, Mars } from "lucide-react";
 import { catalog } from "../looks.mjs";
 import { LookArt, TrendNotes } from "./Trends";
 import Account, { session } from "./Account";
@@ -132,8 +132,8 @@ export default function MakeU() {
           {!studio && <nav>{tabs}</nav>}
           <div className="tools">
             <div className="edition" role="group" aria-label={t("风格版本","Style edition")}>
-              <button disabled={busy} aria-pressed={!men} onClick={()=>edition(false)}>{t("女版","Women")}</button>
-              <button disabled={busy} aria-pressed={men} onClick={()=>edition(true)}>{t("男版","Men")}</button>
+              <button disabled={busy} aria-label={t("女版","Women")} title={t("女版","Women")} aria-pressed={!men} onClick={()=>edition(false)}><Venus size={21} aria-hidden="true"/></button>
+              <button disabled={busy} aria-label={t("男版","Men")} title={t("男版","Men")} aria-pressed={men} onClick={()=>edition(true)}><Mars size={21} aria-hidden="true"/></button>
             </div>
             <button
               onClick={() => {
