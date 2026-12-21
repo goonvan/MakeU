@@ -23,7 +23,7 @@ export function dimensions({width,height}){
 }
 
 // All segmentation and registration stay on the server. The browser never fetches model weights.
-export async function segment(image){
+export async function segment(image,requireHair=true){
   const {session,ort}=await (runtime??=load());
   const {width,height,data}=image;
   const rgb=new Float32Array(N*N*3), lum=new Float32Array(N*N);
@@ -48,7 +48,7 @@ export async function segment(image){
     if(face[i]>.65){cx+=i%N;cy+=i>>8;n++}
   }
   input.dispose();output.dispose();
-  check(n>500 && area>120);
+  check(n>500 && (!requireHair || area>120));
   return {hair,face,lum,cx:cx/n,cy:cy/n,n};
 }
 
@@ -136,4 +136,53 @@ export function composite(source,a,edited,b){
 }
 export function encode(image){
   return "data:image/jpeg;base64,"+jpeg.encode(image,92).data.toString("base64");
+}
+
+// Transfer low-frequency tone only. Never replace facial geometry or fine texture.
+export function naturalFinish(source,a,edited,b){
+  const [width,height]=dimensions(source);
+  const {scale,dx,dy,score}=align(a,b);
+  check(score>.68);
+  const rgb=new Float32Array(N*N*3), smooth=new Float32Array(rgb.length);
+  const channels=[0,1,2].map(c=>edited.data.subarray(c));
+  const limit=(x,max)=>Math.max(-max,Math.min(max,x));
+  for(let i=0;i<N*N;i++){
+    const x=i%N,y=i>>8;
+    const u=(x-a.cx)*scale+dx,v=(y-a.cy)*scale+dy;
+    if(a.face[i]<.6||u<0||v<0||u>=255||v>=255||sample(b.face,u,v,N)<.65)continue;
+    const src=4*(Math.floor((y+.5)*source.height/N)*source.width+Math.floor((x+.5)*source.width/N));
+    const ex=Math.min(edited.width-1.001,Math.max(0,(u+.5)*edited.width/N-.5));
+    const ey=Math.min(edited.height-1.001,Math.max(0,(v+.5)*edited.height/N-.5));
+    const delta=c=>sample(channels[c],ex,ey,edited.width,4)-source.data[src+c];
+    const r=delta(0),g=delta(1),blue=delta(2);
+    const lum=(r+2*g+blue)/4;
+    // Reject large changes such as shifted catchlights, painted lashes and new shadows.
+    const weight=clamp((75-Math.abs(lum))/45);
+    const tone=limit(lum*.65,10);
+    rgb[3*i]=weight*(tone+limit((r-lum)*.38,3));
+    rgb[3*i+1]=weight*(tone+limit((g-lum)*.38,3));
+    rgb[3*i+2]=weight*(tone+limit((blue-lum)*.38,3));
+  }
+  for(let y=2;y<N-2;y++)for(let x=2;x<N-2;x++){
+    const i=y*N+x;
+    if(a.face[i]<.6)continue;
+    for(let c=0;c<3;c++){
+      let sum=0;
+      for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++)
+        sum+=rgb[3*(i+j*N+k)+c]*(3-Math.abs(j))*(3-Math.abs(k));
+      smooth[3*i+c]=sum/81*clamp((a.face[i]-.6)*3);
+    }
+  }
+  const data=Buffer.alloc(width*height*4,255);
+  const orig=[0,1,2].map(c=>source.data.subarray(c)),tint=[0,1,2].map(c=>smooth.subarray(c));
+  const coord=(u,n)=>Math.min(n-1.001,Math.max(0,u*n-.5));
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const u=(x+.5)/width,v=(y+.5)/height;
+    for(let c=0;c<3;c++){
+      const base=sample(orig[c],coord(u,source.width),coord(v,source.height),source.width,4);
+      const shift=sample(tint[c],coord(u,N),coord(v,N),N,3);
+      data[(y*width+x)*4+c]=Math.round(Math.max(0,Math.min(255,base+shift)));
+    }
+  }
+  return {width,height,data};
 }

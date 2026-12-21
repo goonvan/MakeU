@@ -79,6 +79,7 @@ function Studio({ men, setBusy:lock, photo, set, en, diagnosis, index, expired, 
     </div>}
     {!diagnosis && mode==="auto" && <p>{hair
       ? t("根据脸型、五官比例和整体气质，搭配适合你的剪裁与发色。","Get a cut and color tailored to your features and style.")
+      : men?t("自然清爽的日常妆感，轻调局部肤色和明暗，保留五官与皮肤纹理。","Subtle everyday grooming with local tone corrections that retain your features and skin texture.")
       : t("根据你的五官、肤色和照片光线，推荐一款适合你的妆容，生成效果图并说明搭配理由。","Get a makeup preview and styling tips tailored to your features, skin tone and lighting.")}</p>}
     {!diagnosis && mode==="preset" && (hair ? <>
       <label>{t("试发风格","Hairstyle")}
@@ -153,7 +154,8 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
     timeout:t("分析超时，请稍后重试。","Analysis timed out. Try again later."),
     connection:t("云端暂时无法连接模型，请稍后再试。","Cannot reach the model service."),
     alignment:t("无法可靠对齐原图，未使用个人额度。请换一张头发和五官清晰的单人照。","Could not align the portrait. No personal use charged. Try a clear solo portrait."),
-    empty:t("未获得分析结果，请换一张清晰的正脸照。","No analysis returned. Try a clear, front-facing photo."),
+    mismatch:t("生成的发型与推荐方案不符，本次不计入个人额度。请稍后重试。","The preview did not match the cut. No personal trial used. Please try again later."),
+    empty:t("未获得完整结果，本次不计入个人额度。请稍后重试。","No complete result. No personal trial used. Please try again later."),
     provider:t("模型暂时无法完成分析，请稍后重试。","The model could not complete this analysis."),
     error:t("云端请求失败，请检查网络或稍后再试。","Cloud unavailable. Check your network or retry later."),
   };

@@ -10,7 +10,7 @@ process.env.UPSTASH_REDIS_REST_TOKEN='dummy-test';
 process.env.PORT='3851';
 const real=fetch;
 let fixture;
-let calls=0,fail=false,brief='',reviewed=false;
+let calls=0,fail=false,brief='',reviewed=false,mismatch=false;
 global.fetch=async(url,opts)=>{
   if(url==='https://test.upstash.io'){
     const [cmd,...args]=JSON.parse(opts.body);
@@ -23,6 +23,7 @@ global.fetch=async(url,opts)=>{
     if(url.endsWith('/chat/completions')){
       const content=JSON.parse(opts.body).messages[0].content;
       if(content.length===3)reviewed=true;
+      if(content[0].text.includes('required specification: plan'))return Response.json({choices:[{message:{content:mismatch?'MISMATCH':'MATCH\nVerified cut'}}]});
       if(content[0].text.includes('CURRENT hairstyle'))return Response.json({choices:[{message:{content:JSON.stringify({advice:'style feedback',recommendation:2,reason:'soft fringe'})}}]});
       if(content[0].text.includes('salon stylist'))return Response.json({choices:[{message:{content:JSON.stringify({praise:'lovely',advice:'tips',plan:'plan'})}}]});
     } else {brief=opts.body.get('prompt');assert.equal(opts.body.get('size'),'1080x1080');}
@@ -218,6 +219,10 @@ try{
  await db.del('mu:cooldown');
  const originalPhoto=await c.locator('.picked-cloud img').getAttribute('src');
  await select('男版');
+ await db.del('mu:cooldown');
+ await c.click('.start-makeup');
+ await c.waitForSelector('.cloud p');
+ assert(brief.includes('素颜感') && !brief.includes('Use only cosmetic suggestions'));
  assert.equal(await c.locator('.picked-cloud img').getAttribute('src')===originalPhoto,true);
  await select('预设妆容');
  assert.equal(await c.locator('.direct select option').count(),10);
@@ -251,6 +256,16 @@ try{
  await c.click('.start-makeup');
  await c.waitForSelector('.hair-result');
  assert(brief.includes('Spiky quiff')&&brief.includes('Mid fade'));
+ await select('智能推荐');
+ await db.del('mu:cooldown');
+ await c.click('.start-makeup');
+ await c.waitForSelector('.hair-result');
+ assert(brief.includes('方案：plan'));
+ await c.getByText('Verified cut').waitFor();
+ mismatch=true;
+ await db.del('mu:cooldown');
+ const mismatchResult=await c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,men:true,diagnosis:false,index:0,photo:fixture,provider:'MiniMax',hair:{mode:'auto'}}});
+ assert.equal((await mismatchResult.json()).reason,'mismatch');
  await select('女版');
  await db.del('mu:cooldown');
  console.log('men edition, photo retention, custom, diagnosis, transfer and cut passed');
