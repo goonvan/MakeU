@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { readPhoto } from "./engine";
 import { catalog } from "../looks.mjs";
 import { LookDetail } from "./Trends";
+import { MakeupStrength } from "./MakeupStrength";
 import { MakeupControls } from "./Customize";
 import { HairControls, HairResult, HairCard, HairReport } from "./Hair";
 import { defaults, visible, preset, hairCatalog, mensHotHair, mensOtherHair } from "../hair.mjs";
@@ -238,7 +239,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
       if (!data.advice) return status("empty");
       status("done");
       await new Promise(resolve=>setTimeout(resolve,550));
-      set(data);
+      set({...data, originalPhoto:photo});
       status("");
     } catch(err) {
       if(phase!=="checking")describe(phases[phase]);
@@ -258,7 +259,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
       {result ? (
         <>
           {hair && diagnosis ? <HairReport men={men} unlimited={quota?.unlimited} result={result} t={t} en={en} tryOn={()=>tryRecommendation(photo,result.recommendation)}/> : hair ? <HairResult result={result} photo={photo} t={t}/> : result.image ? (
-            <img width="100%" src={result.image} alt="MakeU" />
+            <MakeupStrength photo={result.originalPhoto} image={result.image} t={t}/>
           ) : (
             <aside>
               {t(
@@ -268,7 +269,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
             </aside>
           )}
           {!hair && <p style={{ whiteSpace: "pre-wrap" }}>{result.advice.replaceAll("**", "")}</p>}
-          {result.image && (
+          {hair && result.image && (
             <a className="black" href={result.image} download={result.image.startsWith("data:image/jpeg")?"MakeU-AI.jpg":"MakeU-AI.png"}>
               <Download />
               {hair ? t("保存发型图","Save hairstyle") : t("保存精修图", "Save refinement")}

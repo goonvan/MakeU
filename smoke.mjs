@@ -106,6 +106,16 @@ try{
  assert(Number(await bar.getAttribute('aria-valuenow'))<100);
  await a.waitForSelector('[role=progressbar][aria-valuenow="100"]');
  await a.waitForSelector('.cloud p');
+ const strength=a.getByRole('slider',{name:/妆容显色程度/});
+ await strength.waitFor();
+ assert.equal(await strength.inputValue(),'40');
+ await strength.press('Home');
+ assert.equal(await strength.inputValue(),'0');
+ await strength.press('End');
+ assert.equal(await strength.inputValue(),'100');
+ const savedPreview=a.waitForEvent('download');
+ await a.getByText('保存试妆图',{exact:true}).click();
+ assert.equal((await savedPreview).suggestedFilename(),'MakeU-makeup.jpg');
  assert.equal(calls,2);
  console.log('MiniMax only, progress, results');
  const c=await newPage();await c.click('.actions button');await c.getByText('智能试发',{exact:true}).click();await login(c);
