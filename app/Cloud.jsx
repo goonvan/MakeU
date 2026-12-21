@@ -1,29 +1,37 @@
 import { useEffect, useState, useRef } from "react";
 import { readPhoto } from "./engine";
-import { looks, classicIds, trendingIds } from "../looks.mjs";
+import { catalog } from "../looks.mjs";
 import { LookDetail } from "./Trends";
 import { MakeupControls } from "./Customize";
 import { HairControls, HairResult, HairCard, HairReport } from "./Hair";
-import { defaults, visible, preset, hairstyles } from "../hair.mjs";
+import { defaults, visible, preset, hairCatalog } from "../hair.mjs";
 import { Download, ShieldCheck, Sparkles, LayoutGrid, SlidersHorizontal, Plus } from "lucide-react";
 const endpoint = "/api/makeup";
 
-export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRecommendation }) {
-  const [mode,switchMode]=useState(index>=0?"preset":"auto");
+export function Direct(props){
+  const [photo,set]=useState(props.initialPhoto||"");
+  return <Studio key={String(props.men)} {...props} photo={photo} set={set}/>;
+}
+function Studio({ men, setBusy:lock, photo, set, en, diagnosis, index, expired, hair, initialPhoto,tryRecommendation }) {
+  const {looks,trendingIds,classicIds}=catalog(men);
+  const hairstyles=hairCatalog(men);
+  const [working,workingState]=useState(false);
+  function setWorking(value){workingState(value);lock(value)}
+  const [mode,switchMode]=useState((hair?hairstyles:looks)[index]?"preset":"auto");
   const [custom,adjust]=useState({});
   const [cut,setCut]=useState(hairstyles[index]?index:0);
   const [draft,change]=useState({...defaults,mode:"custom"});
-  const design=diagnosis ? {mode:"diagnosis"} : mode==="auto" ? {mode:"auto"} : mode==="preset" ? preset(cut) : draft;
+  const design=diagnosis ? {mode:"diagnosis"} : mode==="auto" ? {mode:"auto"} : mode==="preset" ? preset(cut,men) : draft;
   const settings=!diagnosis && !hair && mode==="custom" ? custom : undefined;
   const autoMakeup=!diagnosis && !hair && mode==="auto";
   const untouched=!diagnosis && mode==="custom" && (hair
     ? !Object.keys(defaults).some(k=>visible(k,draft)&&draft[k]>0)
     : !Object.keys(custom).length);
-  const [photo, set] = useState(initialPhoto||"");
+
   const [look, choose] = useState(hair || diagnosis ? 0 : looks[index] ? index : trendingIds[0]);
   const [error, fail] = useState(false);
   const [reading, load] = useState(false);
-  const [working, lock] = useState(false);
+
   const preview = useRef(null);
   useEffect(() => {
     if(photo && photo!==initialPhoto) preview.current?.scrollIntoView({block:"start"});
@@ -55,9 +63,9 @@ export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRe
       {reading ? t("正在读取照片…","Reading photo…") : photo ? t("更换照片","Change photo") : hair?t("选择照片","Choose portrait"):diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
       <input id="photo-picker" type="file" disabled={reading || working} accept="image/jpeg,image/png,image/webp" onChange={async e=>{
         const file=e.target.files[0]; if(!file)return; e.target.value="";
-        set(""); fail(false); load(true);
+        set(""); fail(false); load(true); lock(true);
         try { set((await readPhoto(file)).toDataURL("image/jpeg",.9)); }
-        catch {fail(true)} finally {load(false)}
+        catch {fail(true)} finally {load(false);lock(false)}
       }}/>
     </label>
     {error && <aside>{t("请选择 15 MB 以内、短边至少 128 像素、长宽比不超过 3:1 的照片","Use an image under 15 MB, at least 128 px on both sides and at most 3:1")}</aside>}
@@ -78,23 +86,23 @@ export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRe
           {hairstyles.map((item,i)=><option key={i} value={i}>{item[+en]}</option>)}
         </select>
       </label>
-      <HairCard id={cut} en={en}/>
+      <HairCard men={men} id={cut} en={en}/>
     </> : <>
       <label>{t("试妆风格","Look")}
         <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
-        {[trendingIds,classicIds].map((ids,group)=><optgroup key={group} label={group?t("经典妆容","Classics"):t("2026 热门妆容精选","2026 Makeup Picks")}>
+        {[trendingIds,classicIds].map((ids,group)=><optgroup key={group} label={group?t("经典妆容","Classics"):men?t("风格精选","Featured"):t("2026 热门妆容精选","2026 Makeup Picks")}>
           {ids.map(i=><option key={i} value={i}>{looks[i][+en]}</option>)}
         </optgroup>)}
       </select>
       </label>
-      <LookDetail id={look} en={en}/>
+      <LookDetail men={men} id={look} en={en}/>
     </>)}
     {!diagnosis && mode==="custom" && (hair
-      ? <HairControls t={t} en={en} disabled={working} value={draft} change={change} photo={photo}/>
-      : <MakeupControls value={custom} change={adjust} disabled={working} t={t} en={en} photo={photo}/>)}
+      ? <HairControls men={men} t={t} en={en} disabled={working} value={draft} change={change} photo={photo}/>
+      : <MakeupControls men={men} value={custom} change={adjust} disabled={working} t={t} en={en} photo={photo}/>)}
     {untouched && <p>{hair?t("至少调整一项造型或发色，再生成效果图。","Change at least one cut or color setting."):t("请至少选择一项妆容细节。","Choose at least one makeup detail.")}</p>}
     {photo && !untouched && <>
-      <Cloud key={JSON.stringify([mode,look,design,custom])} autoMakeup={autoMakeup} custom={settings} tryRecommendation={tryRecommendation} hair={hair?design:undefined} photo={photo} index={mode==="preset"?look:0} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
+      <Cloud men={men} key={JSON.stringify([mode,look,design,custom])} autoMakeup={autoMakeup} custom={settings} tryRecommendation={tryRecommendation} hair={hair?design:undefined} photo={photo} index={mode==="preset"?look:0} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={setWorking} expired={expired}/>
     </>}
     <small className="privacy-note"><ShieldCheck size={17}/>{t("你的照片仅用于本次分析与生成。MakeU 不保存原照或效果图，也不会公开展示。","MakeU uses photos for this request only. We do not store or publish your photos or results.")}</small>
   </div>
@@ -122,7 +130,7 @@ function CloudProgress({ label, phase, en }) {
   </div>;
 }
 
-export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired, hair, custom, autoMakeup, tryRecommendation }) {
+export default function Cloud({ men, photo, en, index, diagnosis, quota, update, lock, expired, hair, custom, autoMakeup, tryRecommendation }) {
 
   const ready = "MiniMax",
     [result, set] = useState(null),
@@ -174,7 +182,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
         redirect: "error", signal: globalThis.AbortSignal?.timeout?.(480000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photo, en, index, diagnosis, hair, custom, autoMakeup, provider: ready }),
+        body: JSON.stringify({ photo, en, index, diagnosis, hair, custom, autoMakeup, men, provider: ready }),
       });
       if(r.status===401) return expired();
       if (r.ok) status("receiving");
@@ -202,7 +210,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
       </small></>}
       {result ? (
         <>
-          {hair && diagnosis ? <HairReport unlimited={quota?.unlimited} result={result} t={t} en={en} tryOn={()=>tryRecommendation(photo,result.recommendation)}/> : hair ? <HairResult result={result} photo={photo} t={t}/> : result.image ? (
+          {hair && diagnosis ? <HairReport men={men} unlimited={quota?.unlimited} result={result} t={t} en={en} tryOn={()=>tryRecommendation(photo,result.recommendation)}/> : hair ? <HairResult result={result} photo={photo} t={t}/> : result.image ? (
             <img width="100%" src={result.image} alt="MakeU" />
           ) : (
             <aside>

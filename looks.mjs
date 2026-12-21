@@ -35,12 +35,34 @@ export const cosmetics={
   contour:[["修容","Contour"],["轻柔","Soft"],["立体","Sculpted"],["不修容","None"]],
   intensity:[["妆感","Intensity"],["清淡","Sheer"],["日常","Everyday"],["浓郁","Bold"]]
 };
-export function makeupBrief(values){
+export function makeupBrief(values,men=false){
+  const options=men?mensCosmetics:cosmetics;
   if(!values || typeof values!=="object" || Array.isArray(values))throw Error("invalid");
   const entries=Object.entries(values);
   if(!entries.length)throw Error("invalid");
   return entries.map(([k,i])=>{
-    if(!Object.hasOwn(cosmetics,k)||!Number.isInteger(i)||i<1||i>=cosmetics[k].length)throw Error("invalid");
-    return cosmetics[k][0][1]+" = "+cosmetics[k][i][1];
+    if(!Object.hasOwn(options,k)||!Number.isInteger(i)||i<1||i>=options[k].length)throw Error("invalid");
+    return options[k][0][1]+" = "+options[k][i][1];
   }).join("; ");
 }
+
+const mensLooks=[
+ ["清透伪素颜","Bare skin","Invisible spot concealer, natural brushed brows, clear lip balm","局部遮瑕 · 原生眉 · 透明润唇"],
+ ["利落通勤妆","Office polish","Soft matte T-zone, defined straight brows, muted lip balm","柔雾控油 · 平直眉 · 裸色润唇"],
+ ["阳光运动妆","Sunlit bronze","Warm bronze cheek tint, healthy satin glow, textured brows","暖棕颊彩 · 自然光泽 · 毛流眉"],
+ ["正装轮廓妆","Black tie","Velvet matte skin, sculpted cheek shadows, crisp brow tails","丝绒底妆 · 颧下修容 · 利落眉尾"],
+ ["炭黑烟熏妆","Charcoal smoke","Smudged charcoal liner, smoky lids, muted nude lips","炭黑眼线 · 雾感眼窝 · 裸唇"],
+ ["蜜桃清透妆","Soft peach","Sheer peach blush, diffused brown brows, fresh rose lip tint","蜜桃腮红 · 柔棕眉 · 透粉唇"],
+ ["冷感骨相妆","Cool definition","Cool taupe contour, matte lids, low saturation lips","灰棕修容 · 哑光眼窝 · 低饱和唇"],
+ ["舞台微闪妆","Stage glow","Champagne shimmer lids, precise liner, glossy rose lips","香槟微闪 · 精细眼线 · 玫瑰唇"],
+ ["暖棕晒伤妆","Copper flush","Copper lids, warm sun-kissed blush, subtle faux freckles","赤陶眼影 · 暖橘颊彩 · 雀斑点缀"],
+ ["莓紫氛围妆","Plum editorial","Plum shadow, elongated liner, soft matte berry lips","莓紫眼影 · 拉长眼线 · 雾面莓唇"]
+].map(([cn,en,details,summary])=>[cn,en,en+": "+details,summary,details]);
+const menCatalog={looks:mensLooks,trendingIds:[5,6,7,8,9],classicIds:[0,1,2,3,4]};
+const womenCatalog={looks,trendingIds,classicIds};
+export const catalog=men=>men?menCatalog:womenCatalog;
+export const mensCosmetics={...cosmetics,
+ finish:[...cosmetics.finish,["局部遮瑕","Spot concealment"],["T 区控油","Matte T-zone"]],
+ brow:[...cosmetics.brow,["英挺剑眉","Angled bold brows"],["自然粗眉","Full natural brows"]],
+ lips:[...cosmetics.lips,["透明润唇","Clear balm"],["自然血色","Natural flush"]],
+ complexion:[["胡青修饰","Beard shadow"],["保留原貌","Preserve natural shadow"],["轻度校色","Subtle peach correction on visible beard shadow"],["自然遮盖","Conceal visible beard shadow without removing hair"]]};

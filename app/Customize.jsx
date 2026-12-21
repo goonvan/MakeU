@@ -1,7 +1,7 @@
 import { Check, RotateCcw } from "lucide-react";
-import { cosmetics } from "../looks.mjs";
+import { cosmetics, mensCosmetics } from "../looks.mjs";
 
-export function MakeupControls({value,change,disabled,t,en,photo}) {
+export function MakeupControls({value,change,disabled,t,en,men,photo}) {
   function pick(k,i){
     const next={...value};
     if(i===0)delete next[k];
@@ -10,7 +10,7 @@ export function MakeupControls({value,change,disabled,t,en,photo}) {
   }
   return <fieldset className="hair-options makeup-options" disabled={disabled}>
       <p>{t("选择想调整的细节，其余部分由 AI 协调搭配。","Choose details and let AI balance the rest.")}</p>
-      {Object.entries(cosmetics).map(([k,options])=>
+      {Object.entries(men?mensCosmetics:cosmetics).map(([k,options])=>
         <div key={k} role="group" aria-label={options[0][+en]} className="hair-group">
           <strong>{options[0][+en]}</strong>
           <div>{options.map((item,i)=>{

@@ -1,6 +1,6 @@
-import {looks,makeupBrief} from "./looks.mjs";
+import {catalog,makeupBrief} from "./looks.mjs";
 import {decode,dimensions,segment,composite,encode} from "./portrait.mjs";
-import { brief, hairstyles, preset } from "./hair.mjs";
+import { brief, hairCatalog, preset } from "./hair.mjs";
 const mini = !!process.env.MINIMAX_API_KEY;
 const key = process.env.MINIMAX_API_KEY?.trim() || process.env.OPENAI_API_KEY;
 const provider = mini ? "MiniMax" : "OpenAI";
@@ -47,9 +47,11 @@ export async function generate(req, reserve) {
     diagnosis,
     index,
     en,
-    hair, custom, autoMakeup=false,
+    hair, custom, autoMakeup=false, men=false,
     provider: confirmed,
   } = JSON.parse(Buffer.concat(chunks));
+  if(typeof men!=="boolean")throw Error("invalid");
+  const {looks}=catalog(men);
   if (
     confirmed !== provider ||
     !/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(photo) ||
@@ -60,10 +62,10 @@ export async function generate(req, reserve) {
     throw Error("invalid");
   const hairCheck=hair?.mode==="diagnosis" && diagnosis===true;
   if(hair!==undefined && (!mini || (diagnosis && !hairCheck))) throw Error("invalid");
-  const design=hair===undefined||hairCheck?null:brief(hair);
+  const design=hair===undefined||hairCheck?null:brief(hair,men);
   if(custom!==undefined && (hair!==undefined || diagnosis))throw Error("invalid");
   if(typeof autoMakeup!=="boolean" || (autoMakeup && (hair!==undefined || diagnosis || custom!==undefined)))throw Error("invalid");
-  const overrides=custom===undefined?"":makeupBrief(custom);
+  const overrides=custom===undefined?"":makeupBrief(custom,men);
   let source,size;
   if(mini) {
     try {
@@ -78,14 +80,14 @@ export async function generate(req, reserve) {
       throw Error("invalid");
     await reserve();
   }
-  if(hairCheck) return diagnoseHair(photo,en);
-  if(design) return designHair(photo,design,en,source,size);
+  if(hairCheck) return diagnoseHair(photo,en,men);
+  if(design) return designHair(photo,design+(men?" Use a men’s salon aesthetic, consider side volume and taper, leave facial hair untouched. ":""),en,source,size);
   const look = looks[index][2];
-  const goal = diagnosis
+  const goal = (men?"Men's makeup styling. Preserve identity, skin texture and facial hair. Consider brow definition, T-zone shine and visible beard shadow without changing the face. ":"")+(diagnosis
     ? "Refine the existing makeup with specific corrections, preserving its style."
     : autoMakeup ? "Choose one flattering, cohesive makeup look from visible facial features, skin tone and lighting. Begin with its name and why it suits this face. Specify exact colors, placement and finishes."
     : overrides ? "Design makeup around these exact user choices: "+overrides+". Harmonize unspecified details with the visible features and skin tone."
-    : "Tailor this look to this person: " + look;
+    : "Tailor this look to this person: " + look);
   const vision = {
     model: process.env.VISION_MODEL || "gpt-4.1-mini",
     store: false,
@@ -182,9 +184,10 @@ async function stylist(images, prompt, en) {
   return text;
 }
 
-async function diagnoseHair(photo,en){
-  const menu=hairstyles.map((h,i)=>i+" "+h[1]+" "+brief(preset(i)).split("details. ").at(-1)).join("\n");
-  const text=await stylist([photo],"You are a salon stylist assessing the CURRENT hairstyle. Return ONLY JSON with fields advice (string: describe the visible shape, part, texture, color and framing, what works, two concrete improvements and styling technique, be candid about cropped areas), recommendation (integer ID 0-9 from menu below), reason (short string explaining how that exact option suits the visible features and overall style). Do not claim to see a result or diagnose medical conditions. Menu:\n"+menu,en);
+async function diagnoseHair(photo,en,men){
+  const hairstyles=hairCatalog(men);
+  const menu=hairstyles.map((h,i)=>i+" "+h[1]+" "+brief(preset(i,men),men).split("details. ").at(-1)).join("\n");
+  const text=await stylist([photo],(men?"Selected style: menswear grooming. Consider temple taper, side volume and fringe. ":"")+"You are a salon stylist assessing the CURRENT hairstyle. Return ONLY JSON with fields advice (string: describe the visible shape, part, texture, color and framing, what works, two concrete improvements and styling technique, be candid about cropped areas), recommendation (integer ID 0-9 from menu below), reason (short string explaining how that exact option suits the visible features and overall style). Do not claim to see a result or diagnose medical conditions. Menu:\n"+menu,en);
   let data;
   try {data=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1))}catch{throw Error("no analysis")}
   if(!Number.isInteger(data?.recommendation)||!hairstyles[data.recommendation]||

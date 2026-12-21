@@ -1,15 +1,17 @@
-import {classics,looks} from "../looks.mjs";
+import {classics,catalog} from "../looks.mjs";
 
-export function LookArt({id}) {
+export function LookArt({id,men}) {
+  if(men)return <div className="trend-photo mens-art" aria-hidden="true" style={{backgroundPosition:(id%5*25)+"% "+(Math.floor(id/5)*100/3)+"%"}}/>;
   const tile=id-classics.length;
   return tile<0 ?
     <img loading="lazy" decoding="async" src={"./"+id+".webp"} alt=""/> :
     <span className="trend-photo" aria-hidden="true" style={{backgroundPosition:(tile%5*25)+"% "+(Math.floor(tile/5)*100)+"%"}}/>;
 }
 
-export function LookDetail({id,en}) {
+export function LookDetail({id,en,men}) {
+  const {looks}=catalog(men);
   return <div className="look-detail">
-    <div><LookArt id={id}/></div>
+    <div><LookArt men={men} id={id}/></div>
     <span><strong>{looks[id][+en]}</strong>{looks[id][3+Number(en)]}</span>
   </div>;
 }

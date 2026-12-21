@@ -901,3 +901,29 @@ a {
 .trial-mode button{padding:0 3px;gap:4px;white-space:nowrap;min-width:0}
 @media(max-width:420px){.trial-mode button{font-size:13px}}
 @media(max-width:365px){.trial-mode svg{display:none}}
+.tools .edition{display:flex;gap:2px;border-radius:24px;background:#f4edf1;padding:3px}
+.edition button{min-height:32px;padding:0 13px;font-size:14px;border-radius:20px;color:#715767}
+.edition button[aria-pressed=true]{background:#712b50;color:white}
+.night .edition{background:#15132185;border:1px solid #fff4;backdrop-filter:blur(14px)}
+.night .edition button{color:#fff}
+.night .edition button[aria-pressed=true]{background:#fff4ef;color:#522f40}
+.mens-art,.hair-photo.mens-art{background-image:url("./men.webp");background-size:500% 400%}
+.makeup-menu .mens-art{position:absolute;inset:0;z-index:-2;background-size:500% 400%}
+[data-edition=men].night,[data-edition=men] .hero{background:#0a1423;color:#f3f7ff}
+[data-edition=men] .visual svg{display:none}
+[data-edition=men] .hero:after{background:linear-gradient(0deg,#0a1423,transparent 28%)}
+[data-edition=men] .edition,[data-edition=men] .hair-mode,[data-edition=men] .allowance,[data-edition=men] .look-detail,[data-edition=men] .upload-plus{background:#e7eff7;color:#243f5b}
+[data-edition=men] .hair-mode button,[data-edition=men] .edition button,[data-edition=men] .allowance strong,[data-edition=men] .hair-group button,[data-edition=men] .photo-upload{color:#294664}
+[data-edition=men] .photo-upload{background:#f7fafe;border-color:#98abc3}
+[data-edition=men] .edition button[aria-pressed=true],[data-edition=men] .hair-mode button[aria-pressed=true],[data-edition=men] .hair-group button[aria-pressed=true],[data-edition=men] .chips .selected,[data-edition=men] .start-makeup{background:#233f60;color:white;border-color:#233f60}
+@media(max-width:980px){.tools{gap:10px}.edition button{padding:0 9px;font-size:13px}nav{gap:18px}}
+@media(max-width:740px){[data-edition=men] .hero:after{background:linear-gradient(0deg,#0a1423,#0a1423bc 31%,transparent 60%)}}
+@media(max-width:365px){.tools>button svg{display:none}.tools{gap:7px}.edition button{padding:0 7px}}
+[data-edition=men] .makeup-menu button{background:#14263c}
+[data-edition=men] .makeup-menu button:before{background:linear-gradient(25deg,#071426f2,transparent 78%)}
+[data-edition=men] .makeup-menu .mens-art{inset:0 0 auto auto;width:auto;height:112%;aspect-ratio:4/5;mask-image:linear-gradient(90deg,transparent,#000 32%)}
+[data-edition=men] .actions button:first-child{background:linear-gradient(120deg,#eef5fc,#a7c6ea);color:#12273e}
+[data-edition=men].night .mobile{background:#101c2ef5}
+[data-edition=men] .look-detail strong,[data-edition=men] .picked-cloud{color:#162e49}
+[data-edition=men] .makeup-menu span{max-width:66%}
+@media(max-width:680px){[data-edition=men] .makeup-menu .mens-art{height:119%}}

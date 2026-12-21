@@ -1,15 +1,20 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Scissors, Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight, ArrowLeft, House, Compass, UserRound } from "lucide-react";
-import { looks, trendingIds, classicIds } from "../looks.mjs";
+import { catalog } from "../looks.mjs";
 import { LookArt, TrendNotes } from "./Trends";
 import Account, { session } from "./Account";
-import { hairstyles } from "../hair.mjs";
+import { hairCatalog } from "../hair.mjs";
 import { HairArt } from "./Hair";
 import { Direct } from "./Cloud";
 
-const allIds = [...trendingIds,...classicIds];
+
 export default function MakeU() {
+  const [men,setMen]=useState(()=>{try{return localStorage.edition==="men"}catch{return false}});
+  const [busy,setBusy]=useState(false);
+  const {looks,trendingIds,classicIds}=catalog(men);
+  const hairstyles=hairCatalog(men);
+  const allIds=[...trendingIds,...classicIds];
   const [en, lang] = useState(false),
     [page, visit] = useState(0),
     [saved, save] = useState([]),
@@ -31,7 +36,9 @@ export default function MakeU() {
   useEffect(() => {
     try {
       lang(localStorage.lang === "en");
-      save(JSON.parse(localStorage.likes || "[]"));
+
+
+      save(JSON.parse(localStorage[men?"mensLikes":"likes"] || "[]"));
     } catch {}
   }, []);
   useEffect(() => {
@@ -44,6 +51,7 @@ export default function MakeU() {
     return ()=>{active=false};
   },[page]);
   function display(n,i=-1) {
+    setBusy(false);
     transfer(null);
     identify(undefined);
     visit(n);
@@ -74,13 +82,25 @@ export default function MakeU() {
     window.addEventListener("popstate",back);
     return ()=>window.removeEventListener("popstate",back);
   },[]);
+  function edition(next){
+    if(next===men || busy)return;
+    setMen(next);
+    setFilter(0);
+    choose(-1);
+    if(studio)history.replaceState({...history.state,index:-1},"",location.href);
+    save([]);
+    try{
+      localStorage.edition=next?"men":"women";
+      save(JSON.parse(localStorage[next?"mensLikes":"likes"]||"[]"));
+    }catch{}
+  }
   function like(i) {
     const list = saved.includes(i)
       ? saved.filter((x) => x !== i)
       : [...saved, i];
     save(list);
     try {
-      localStorage.likes = JSON.stringify(list);
+      localStorage[men?"mensLikes":"likes"] = JSON.stringify(list);
     } catch {}
   }
   const hairIds=hairstyles.map((_,i)=>100+i);
@@ -103,7 +123,7 @@ export default function MakeU() {
     );
   });
   return (
-    <div className={home ? "night" : "day"}>
+    <div className={home ? "night" : "day"} data-edition={men?"men":"women"}>
       <header>
         <div className="wrap bar">
           <button className="logo" onClick={() => studio && history.state?.studio ? history.go(menu?-1:-2) : go(0)}>
@@ -111,6 +131,10 @@ export default function MakeU() {
           </button>
           {!studio && <nav>{tabs}</nav>}
           <div className="tools">
+            <div className="edition" role="group" aria-label={t("风格版本","Style edition")}>
+              <button disabled={busy} aria-pressed={!men} onClick={()=>edition(false)}>{t("女版","Women")}</button>
+              <button disabled={busy} aria-pressed={men} onClick={()=>edition(true)}>{t("男版","Men")}</button>
+            </div>
             <button
               onClick={() => {
                 lang(!en);
@@ -128,7 +152,7 @@ export default function MakeU() {
       {home && (
         <section className="hero">
           <div className="visual">
-            <img src="./hero.webp" alt="" />
+            <img src={men?"./men-hero.webp":"./hero.webp"} alt="" />
             <svg viewBox="0 0 1536 1024" aria-hidden="true">
               <path d="M732 313 Q850 153 1006 207 M760 380 Q855 462 997 371 M767 409 Q830 542 1031 560 M752 414 Q812 613 982 656" />
               {[
@@ -153,12 +177,12 @@ export default function MakeU() {
             <h1>
               {t(
                 <>
-                  探索属于
+                  {men?"找到你的":"探索属于"}
                   <br />
-                  你的美<em>。</em>
+                  {men?"风格":"你的美"}<em>。</em>
                 </>,
                 <>
-                  Beauty,
+                  {men?"Style,":"Beauty,"}
                   <br />
                   <em>uniquely you.</em>
                 </>,
@@ -188,7 +212,7 @@ export default function MakeU() {
       {!studio ? (
         <main className="wrap gallery">
           <div className="title">
-            <h2>{home ? t("2026 热门妆容精选", "2026 Makeup Picks") : nav[page]}</h2>
+            <h2>{home ? men?t("男士妆容精选","Men’s Makeup Picks"):t("2026 热门妆容精选", "2026 Makeup Picks") : nav[page]}</h2>
             {home && (
               <button onClick={() => go(3)}>
                 {t("更多灵感", "Explore")}
@@ -207,8 +231,8 @@ export default function MakeU() {
           {page === 3 && !hairGallery && (
             <div className="chips">
               {t(
-                ["全部", "2026 热门", "经典妆容"],
-                ["All", "2026 Picks", "Classics"],
+                ["全部", men?"风格精选":"2026 热门", "经典妆容"],
+                ["All", men?"Featured":"2026 Picks", "Classics"],
               ).map((v, i) => (
                 <button
                   key={v}
@@ -224,7 +248,7 @@ export default function MakeU() {
             {ids.map((i) => (
               <article key={i}>
                 <button className="look" onClick={() => i>=100 ? go(7,i-100) : go(1,i)}>
-                  {i>=100?<HairArt id={i-100}/>:<LookArt id={i}/>}
+                  {i>=100?<HairArt men={men} id={i-100}/>:<LookArt men={men} id={i}/>}
                   <b>
                     {name(i)}
                     <ArrowUpRight size={19} />
@@ -258,7 +282,7 @@ export default function MakeU() {
               </button>
             </center>
           )}
-          {(home || (page===3 && !hairGallery && filter!==2)) && <TrendNotes t={t}/>}
+          {!men && (home || (page===3 && !hairGallery && filter!==2)) && <TrendNotes t={t}/>}
         </main>
       ) : (
         <main className="wrap studio">
@@ -269,13 +293,13 @@ export default function MakeU() {
           <h2>{nav[page]}</h2>
           {menu ? <div className="makeup-menu">
             {(page===6?[7,8]:[1,2]).map(n=><button key={n} onClick={()=>go(n)}>
-              {page===6 ? <HairArt id={n===7?3:1}/> : <img src={n===1?"./0.webp":"./1.webp"} alt="" />}
+              {page===6 ? <HairArt men={men} id={n===7?3:1}/> : men?<LookArt men id={n===1?5:1}/> : <img src={n===1?"./0.webp":"./1.webp"} alt="" />}
               <span>{n===7?<Scissors/>:n===1?<Sparkles/>:<ScanFace/>}<strong>{nav[n]}</strong>
               <small>{n===7?t("智能推荐、预设发型或自定义造型与发色","Get a recommendation, try a preset or customize your hair"):n===8?t("分析当前发型，推荐适合你的造型","Review your hair and find a new style"):n===1?t("上传素颜照，预览不同妆容","Preview a look on your bare face"):t("上传带妆照，获取调整建议和效果图","Refine your makeup with tailored tips")}</small></span>
               <ArrowUpRight/>
             </button>)}
           </div> : <>
-          {user===undefined ? <p>…</p> : user ? <Direct key={page+"-"+index+user} {...{en,diagnosis,index,hair,tryRecommendation}} initialPhoto={handoff?.user===user ? handoff.photo : ""} expired={()=>{transfer(null);identify(null)}} />
+          {user===undefined ? <p>…</p> : user ? <Direct key={page+"-"+user} {...{men,setBusy,en,diagnosis,index,hair,tryRecommendation}} initialPhoto={handoff?.user===user ? handoff.photo : ""} expired={()=>{transfer(null);identify(null)}} />
             : <Account t={t} user={null} intent={nav[page]} onChange={identify}/>}</>}
         </main>
       )}

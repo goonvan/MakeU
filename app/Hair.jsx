@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
-import { fields, visible, defaults, hairstyles } from "../hair.mjs";
+import { fields, visible, defaults, mensFields, hairCatalog } from "../hair.mjs";
 
-export function HairControls({t, en, value, change, disabled, photo}) {
+export function HairControls({men,t, en, value, change, disabled, photo}) {
   return <fieldset className="hair-options" disabled={disabled}>
       {[[t("造型","Cut & texture"),["length","texture","ends","size","strength","position","part","layers","bangs"]],[t("发色","Color"),["color","depth","tone","highlights","accent"]]].map(([name,keys],group)=>
         <section key={name}>
           <h3><small>0{group+1}</small>{name}</h3>
           {keys.filter(k=>visible(k,value)).map(k=>{
-            const [title,...options]=fields[k];
+            const [title,...options]=(men?mensFields:fields)[k];
             return <div key={k} role="group" aria-label={title[+en]} className="hair-group">
               <strong>{title[+en]}</strong>
               <div>{options.map((item,i)=><button key={i} aria-pressed={value[k]===i} onClick={()=>change({...value,[k]:i})}>
@@ -42,18 +42,20 @@ export function HairResult({result,photo,t}) {
   </div>;
 }
 
-export function HairArt({id}){
+export function HairArt({id,men}){
+  if(men)return <div aria-hidden="true" className="trend-photo hair-photo mens-art" style={{backgroundPosition:(id%5*25)+"% "+((2+Math.floor(id/5))*100/3)+"%"}}/>;
   return <div aria-hidden="true" className="trend-photo hair-photo" style={{backgroundPosition:(id%5*25)+"% "+(Math.floor(id/5)*100)+"%"}}/>;
 }
-export function HairCard({id,en,children}){
-  return <div className="look-detail"><div><HairArt id={id}/></div><span><strong>{hairstyles[id][+en]}</strong>{children}</span></div>
+export function HairCard({id,en,men,children}){
+  const hairstyles=hairCatalog(men);
+  return <div className="look-detail"><div><HairArt men={men} id={id}/></div><span><strong>{hairstyles[id][+en]}</strong>{children}</span></div>
 }
-export function HairReport({result,t,en,tryOn,unlimited}){
+export function HairReport({men,result,t,en,tryOn,unlimited}){
   return <div className="hair-result hair-report">
     <h3>{t("发型诊断","Hair analysis")}</h3>
     <p>{result.advice}</p>
     <h4>{t("为你推荐","Recommended for you")}</h4>
-    <HairCard id={result.recommendation} en={en}>{result.explanation}</HairCard>
+    <HairCard men={men} id={result.recommendation} en={en}>{result.explanation}</HairCard>
     <button className="black" onClick={tryOn}>{t("试试推荐发型","Try this hairstyle")} →</button>
     <small>{unlimited ? t("沿用当前照片和推荐设置，确认后才生成。","Review the photo and settings before generating.") : t("将沿用这张照片和推荐设置。进入试发不扣次数，确认生成后另计一次。","Your photo and settings carry over. Generating a preview uses a separate trial.")}</small>
   </div>

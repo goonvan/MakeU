@@ -22,11 +22,12 @@ export function visible(k, values) {
   if(k==="accent") return values.highlights>=2;
   return true;
 }
-export function brief(hair) {
+export function brief(hair,men=false) {
+  const choicesByField=men?mensFields:fields;
   if(hair?.mode==="auto") return "Recommend ONE coherent hairstyle and color suited to the visible face framing, proportions, features and visual style.";
   if(hair?.mode!=="custom") throw Error("invalid");
   const choices=[];
-  for(const [k, [title,...options]] of Object.entries(fields)){
+  for(const [k, [title,...options]] of Object.entries(choicesByField)){
     const i=hair[k];
     if(!Number.isInteger(i)||i<0||i>=options.length) throw Error("invalid");
     if(visible(k,hair)) choices.push(title[1]+" = "+options[i][1]);
@@ -48,4 +49,23 @@ export const hairstyles=[
   ["铜橘偏分卷","Copper waves",{length:6,texture:2,position:0,part:2,layers:3,bangs:1,color:6,tone:3,highlights:1}],
   ["银灰轮廓染","Silver framing",{length:6,texture:1,part:1,bangs:1,color:1,tone:1,highlights:4,accent:2}]
 ];
-export const preset=id=>({...defaults,...hairstyles[id]?.[2],mode:"custom"});
+export const preset=(id,men=false)=>({...defaults,...hairCatalog(men)[id]?.[2],mode:"custom"});
+
+export const mensFields={...fields,
+ length:[fields.length[0],fields.length[1],["寸头","Buzz cut"],["短发","Short crop"],["中短发","Medium short"],["齐耳","Ear length"],["齐下巴","Chin length"],["齐肩","Shoulder length"],["长发","Long"]],
+ bangs:[fields.bangs[0],fields.bangs[1],["露额","Open forehead"],["前刺","Spiky quiff"],["碎盖","Textured fringe"],["逗号刘海","Comma fringe"],["微分刘海","Curtains"],["侧梳","Side swept"],["背梳","Brushed back"]],
+ layers:[...fields.layers,["低渐变","Low fade"],["中渐变","Mid fade"],["高渐变","High fade"],["狼尾层次","Wolf mullet"]],
+ color:[...fields.color,["银灰","Silver grey","#a5abb1"]]};
+const mensHair=[
+ ["利落寸头","Buzz cut",{length:1,part:3,color:1}],
+ ["渐变前刺","Spiky fade",{length:2,bangs:2,layers:7,color:1}],
+ ["栗棕碎盖","Textured crop",{length:3,bangs:3,layers:3,color:2}],
+ ["三七侧分","Side part",{length:3,bangs:6,part:2,color:1}],
+ ["复古背头","Pompadour",{length:3,bangs:7,layers:6,color:1}],
+ ["韩式微分","Curtains",{length:4,part:1,bangs:5,layers:2,color:1}],
+ ["蓬松纹理烫","Soft perm",{length:4,texture:2,size:1,strength:1,position:2,color:2}],
+ ["层次狼尾","Wolf mullet",{length:4,layers:9,bangs:5,color:1}],
+ ["银灰短碎","Silver crop",{length:2,layers:4,bangs:3,color:10}],
+ ["中长自然卷","Wavy flow",{length:5,part:2,layers:3,texture:2,color:1}]
+];
+export const hairCatalog=men=>men?mensHair:hairstyles;

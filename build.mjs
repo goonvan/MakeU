@@ -7,7 +7,7 @@ cpSync("public", "dist", {
 await build({
   entryPoints: ["app/start.jsx"],
   bundle: true,
-  external: ["./trends26.webp","./hair18.webp"],
+  external: ["./trends26.webp","./hair18.webp","./men.webp"],
   loader: { ".js": "jsx" },
   jsx: "automatic",
   minify: true,
