@@ -97,7 +97,7 @@ function sample(arr,x,y,width,stride=1){
   const u=x%1,v=y%1,j=i+width*stride;
   return (arr[i]*(1-u)+arr[i+stride]*u)*(1-v)+(arr[j]*(1-u)+arr[j+stride]*u)*v;
 }
-export function composite(source,a,edited,b){
+export function composite(source,a,edited,b,cleanEdges=false){
   const [width,height]=dimensions(source);
   check(Math.abs(edited.width/edited.height*height/width-1)<.025);
   const {scale,dx,dy}=align(a,b);
@@ -108,8 +108,17 @@ export function composite(source,a,edited,b){
     if(x<0||y<0||x>=255||y>=255)continue;
     const added=sample(b.hair,x,y,N);
     // Include the old silhouette for removed hair. Only confident new strands can cover skin.
-    const coverage=Math.max(a.hair[i],added);
-    const protect=clamp((a.face[i]-.12)*2)*clamp((.96-added)*5);
+    let coverage=Math.max(a.hair[i],added);
+    // A narrow band around the old silhouette and fringe needs the replacement
+    // background/forehead too, otherwise the old flyaways remain as a shadow.
+    const fringe=cleanEdges && (i>>8)<a.cy-.23*Math.sqrt(a.n)
+      && i%N>=2 && i%N<N-2 && i>=2*N && i<N*(N-2);
+    if(fringe){
+      for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+        coverage=Math.max(coverage,a.hair[i+j*N+k]*(1-.09*(j*j+k*k)));
+      }
+    }
+    const protect=fringe?0:clamp((a.face[i]-.12)*2)*clamp((.96-added)*5);
     alpha[i]=clamp((coverage-.15)/.55)*(1-protect);
     usable+=alpha[i]*added;
   }
