@@ -4,7 +4,7 @@ import { catalog } from "../looks.mjs";
 import { LookDetail } from "./Trends";
 import { MakeupControls } from "./Customize";
 import { HairControls, HairResult, HairCard, HairReport } from "./Hair";
-import { defaults, visible, preset, hairCatalog } from "../hair.mjs";
+import { defaults, visible, preset, hairCatalog, mensHotHair, mensOtherHair } from "../hair.mjs";
 import { Download, ShieldCheck, Sparkles, LayoutGrid, SlidersHorizontal, Plus } from "lucide-react";
 const endpoint = "/api/makeup";
 
@@ -13,13 +13,13 @@ export function Direct(props){
   return <Studio key={String(props.men)} {...props} photo={photo} set={set}/>;
 }
 function Studio({ men, setBusy:lock, photo, set, en, diagnosis, index, expired, hair, initialPhoto,tryRecommendation }) {
-  const {looks,trendingIds,classicIds}=catalog(men);
+  const {looks,trendingIds,classicIds,otherIds}=catalog(men);
   const hairstyles=hairCatalog(men);
   const [working,workingState]=useState(false);
   function setWorking(value){workingState(value);lock(value)}
   const [mode,switchMode]=useState((hair?hairstyles:looks)[index]?"preset":"auto");
   const [custom,adjust]=useState({});
-  const [cut,setCut]=useState(hairstyles[index]?index:0);
+  const [cut,setCut]=useState(hairstyles[index]?index:men?mensHotHair[0]:0);
   const [draft,change]=useState({...defaults,mode:"custom"});
   const design=diagnosis ? {mode:"diagnosis"} : mode==="auto" ? {mode:"auto"} : mode==="preset" ? preset(cut,men) : draft;
   const settings=!diagnosis && !hair && mode==="custom" ? custom : undefined;
@@ -84,14 +84,14 @@ function Studio({ men, setBusy:lock, photo, set, en, diagnosis, index, expired, 
     {!diagnosis && mode==="preset" && (hair ? <>
       <label>{t("试发风格","Hairstyle")}
         <select disabled={working} value={cut} onChange={e=>setCut(Number(e.target.value))}>
-          {hairstyles.map((item,i)=><option key={i} value={i}>{item[+en]}</option>)}
+          {men?[mensHotHair,mensOtherHair].map((ids,g)=><optgroup key={g} label={g?t("其他发型","Other styles"):t("2026 热门","2026 Picks")}>{ids.map(i=><option key={i} value={i}>{hairstyles[i][+en]}</option>)}</optgroup>):hairstyles.map((item,i)=><option key={i} value={i}>{item[+en]}</option>)}
         </select>
       </label>
       <HairCard men={men} id={cut} en={en}/>
     </> : <>
       <label>{t("试妆风格","Look")}
         <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
-        {[trendingIds,classicIds].map((ids,group)=><optgroup key={group} label={group?t("经典妆容","Classics"):men?t("风格精选","Featured"):t("2026 热门妆容精选","2026 Makeup Picks")}>
+        {[trendingIds,otherIds||classicIds].map((ids,group)=><optgroup key={group} label={group?(men?t("其他妆容","Other looks"):t("经典妆容","Classics")):men?t("2026 热门","2026 Picks"):t("2026 热门妆容精选","2026 Makeup Picks")}>
           {ids.map(i=><option key={i} value={i}>{looks[i][+en]}</option>)}
         </optgroup>)}
       </select>

@@ -2,9 +2,9 @@
 import { useState, useEffect } from "react";
 import { Scissors, Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight, ArrowLeft, House, Compass, UserRound, Venus, Mars } from "lucide-react";
 import { catalog } from "../looks.mjs";
-import { LookArt, TrendNotes } from "./Trends";
+import { LookArt, TrendNotes, MensNotes } from "./Trends";
 import Account, { session } from "./Account";
-import { hairCatalog } from "../hair.mjs";
+import { hairCatalog, mensHotHair, mensOtherHair } from "../hair.mjs";
 import { HairArt } from "./Hair";
 import { Direct } from "./Cloud";
 
@@ -12,9 +12,9 @@ import { Direct } from "./Cloud";
 export default function MakeU() {
   const [men,setMen]=useState(()=>{try{return localStorage.edition==="men"}catch{return false}});
   const [busy,setBusy]=useState(false);
-  const {looks,trendingIds,classicIds}=catalog(men);
+  const {looks,trendingIds,classicIds,otherIds}=catalog(men);
   const hairstyles=hairCatalog(men);
-  const allIds=[...trendingIds,...classicIds];
+  const allIds=[...trendingIds,...(otherIds||classicIds)];
   const [en, lang] = useState(false),
     [page, visit] = useState(0),
     [saved, save] = useState([]),
@@ -104,8 +104,9 @@ export default function MakeU() {
     } catch {}
   }
   const hairIds=hairstyles.map((_,i)=>100+i);
+  const hairPicks=men?(filter===1?mensHotHair:filter===2?mensOtherHair:[...mensHotHair,...mensOtherHair]).map(i=>100+i):hairIds;
   const ids = page===4 ? [...hairIds,...allIds].filter(i=>saved.includes(i)) :
-    page===3 && hairGallery ? hairIds :
+    page===3 && hairGallery ? hairPicks :
     page===0 || filter===1 ? trendingIds : filter===2 ? classicIds : allIds;
   const home = page === 0;
   const tabs = [0,3,4].map(i => {
@@ -212,7 +213,7 @@ export default function MakeU() {
       {!studio ? (
         <main className="wrap gallery">
           <div className="title">
-            <h2>{home ? men?t("男士妆容精选","Men’s Makeup Picks"):t("2026 热门妆容精选", "2026 Makeup Picks") : nav[page]}</h2>
+            <h2>{home ? men?t("2026 热门男妆","2026 Men’s Makeup Picks"):t("2026 热门妆容精选", "2026 Makeup Picks") : nav[page]}</h2>
             {home && (
               <button onClick={() => go(3)}>
                 {t("更多灵感", "Explore")}
@@ -228,11 +229,11 @@ export default function MakeU() {
             <button aria-pressed={!hairGallery} onClick={()=>showHair(false)}><Sparkles size={17}/>{t("妆容灵感","Makeup")}</button>
             <button aria-pressed={hairGallery} onClick={()=>showHair(true)}><Scissors size={17}/>{t("发型灵感","Hair")}</button>
           </div>}
-          {page === 3 && !hairGallery && (
+          {page === 3 && (men || !hairGallery) && (
             <div className="chips">
               {t(
-                ["全部", men?"风格精选":"2026 热门", "经典妆容"],
-                ["All", men?"Featured":"2026 Picks", "Classics"],
+                ["全部", "2026 热门", hairGallery?"其他发型":"经典妆容"],
+                ["All", "2026 Picks", hairGallery?"Other styles":"Classics"],
               ).map((v, i) => (
                 <button
                   key={v}
@@ -282,6 +283,7 @@ export default function MakeU() {
               </button>
             </center>
           )}
+          {men && (home || (page===3 && filter!==2)) && <MensNotes hair={!home && hairGallery} t={t}/>}
           {!men && (home || (page===3 && !hairGallery && filter!==2)) && <TrendNotes t={t}/>}
         </main>
       ) : (

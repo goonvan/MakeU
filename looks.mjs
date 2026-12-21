@@ -56,9 +56,14 @@ const mensLooks=[
  ["冷感骨相妆","Cool definition","Cool taupe contour, matte lids, low saturation lips","灰棕修容 · 哑光眼窝 · 低饱和唇"],
  ["舞台微闪妆","Stage glow","Champagne shimmer lids, precise liner, glossy rose lips","香槟微闪 · 精细眼线 · 玫瑰唇"],
  ["暖棕晒伤妆","Copper flush","Copper lids, warm sun-kissed blush, subtle faux freckles","赤陶眼影 · 暖橘颊彩 · 雀斑点缀"],
- ["莓紫氛围妆","Plum editorial","Plum shadow, elongated liner, soft matte berry lips","莓紫眼影 · 拉长眼线 · 雾面莓唇"]
+ ["莓紫氛围妆","Plum editorial","Plum shadow, elongated liner, soft matte berry lips","莓紫眼影 · 拉长眼线 · 雾面莓唇"],
+ ["原生毛流眉妆","Groomed brows","Brush brows upward with clear gel, feather sparse areas only, keep bare skin texture, no blush or eye makeup","眉头上梳 · 填补眉隙 · 裸肤"],
+ ["柔雾遮瑕妆","Soft matte skin","Spot correct redness and beard shadow, keep stubble and pores, powder the T-zone only, no color cosmetics","局部校色 · 胡青修饰 · T 区控油"],
+ ["米杏裸唇妆","Muted beige","Thin semi-matte base, soft taupe eye shading, moisturized muted beige lips close to natural lip depth","半哑底妆 · 灰褐眼窝 · 米杏裸唇"],
+ ["清透润色唇妆","Sheer balm","Bare skin with subtle correction, natural brows and a transparent rose balm, no lined lips or blush","原生皮 · 自然眉 · 透色润唇"],
+ ["红棕晕染眼妆","Burgundy eyes","Editorial red-brown haze tight to the upper and lower lash lines, diffuse edges, matte complexion, muted lips","红棕眼尾 · 柔化边缘 · 低饱和唇"]
 ].map(([cn,en,details,summary])=>[cn,en,en+": "+details,summary,details]);
-const menCatalog={looks:mensLooks,trendingIds:[5,6,7,8,9],classicIds:[0,1,2,3,4]};
+const menCatalog={looks:mensLooks,trendingIds:[10,0,11,1,13,6,12,7,4,14],classicIds:[0,1,2,3,4],otherIds:[2,3,5,8,9]};
 const womenCatalog={looks,trendingIds,classicIds};
 export const catalog=men=>men?menCatalog:womenCatalog;
 export const mensCosmetics={...cosmetics,

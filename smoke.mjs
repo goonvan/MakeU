@@ -225,7 +225,7 @@ try{
  assert(brief.includes('素颜感') && !brief.includes('Use only cosmetic suggestions'));
  assert.equal(await c.locator('.picked-cloud img').getAttribute('src')===originalPhoto,true);
  await select('预设妆容');
- assert.equal(await c.locator('.direct select option').count(),10);
+ assert.equal(await c.locator('.direct select option').count(),15);
  await c.selectOption('.direct select','1');
  assert.equal(await c.locator('.look-detail strong').innerText(),'利落通勤妆');
  await db.del('mu:cooldown');
@@ -241,6 +241,22 @@ try{
  await c.click('.back');await c.waitForSelector('.makeup-menu');await c.click('.back');
  await c.reload();
  await c.waitForSelector('.mens-art');
+ await c.locator('.mobile button').nth(1).click();
+ await c.getByText('2026 热门',{exact:true}).click();
+ for (const [category,title] of [['妆容灵感','原生毛流眉妆'],['发型灵感','微分碎盖']]){
+   await c.getByText(category,{exact:true}).click();
+   assert.equal(await c.locator('.grid .look').count(),10);
+   assert.equal(await c.locator('.grid .men26').count(),5);
+   assert.equal(await c.locator('.trend-notes a').count(),5);
+   await c.locator('.grid .look').first().click();
+   assert.equal(await c.locator('.look-detail strong').innerText(),title);
+   assert.equal(await c.locator('.direct select option').count(),15);
+   await c.click('.back');await c.waitForSelector('.makeup-menu');await c.click('.back');
+   await c.locator('.mobile button').nth(1).click();
+   await c.getByText('2026 热门',{exact:true}).click();
+ }
+ await c.locator('.mobile button').first().click();
+
  await c.locator('.actions button').first().click();
  await c.locator('.makeup-menu button').last().click();
  await c.setInputFiles('#photo-picker','public/0.webp');

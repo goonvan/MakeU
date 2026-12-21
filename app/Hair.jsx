@@ -43,6 +43,7 @@ export function HairResult({result,photo,t}) {
 }
 
 export function HairArt({id,men}){
+  if(men && id>=10)return <div className="trend-photo hair-photo men26" aria-hidden="true" style={{backgroundPosition:(id%5*25)+"% 100%"}}/>;
   if(men)return <div aria-hidden="true" className="trend-photo hair-photo mens-art" style={{backgroundPosition:(id%5*25)+"% "+((2+Math.floor(id/5))*100/3)+"%"}}/>;
   return <div aria-hidden="true" className="trend-photo hair-photo" style={{backgroundPosition:(id%5*25)+"% "+(Math.floor(id/5)*100)+"%"}}/>;
 }

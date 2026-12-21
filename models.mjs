@@ -199,7 +199,7 @@ async function stylist(images, prompt, en) {
 async function diagnoseHair(photo,en,men){
   const hairstyles=hairCatalog(men);
   const menu=hairstyles.map((h,i)=>i+" "+h[1]+" "+brief(preset(i,men),men).split("details. ").at(-1)).join("\n");
-  const text=await stylist([photo],(men?"Selected style: menswear grooming. Consider temple taper, side volume and fringe. ":"")+"You are a salon stylist assessing the CURRENT hairstyle. Return ONLY JSON with fields advice (string: describe the visible shape, part, texture, color and framing, what works, two concrete improvements and styling technique, be candid about cropped areas), recommendation (integer ID 0-9 from menu below), reason (short string explaining how that exact option suits the visible features and overall style). Do not claim to see a result or diagnose medical conditions. Menu:\n"+menu,en);
+  const text=await stylist([photo],(men?"Selected style: menswear grooming. Consider temple taper, side volume and fringe. ":"")+"You are a salon stylist assessing the CURRENT hairstyle. Return ONLY JSON with fields advice (string: describe the visible shape, part, texture, color and framing, what works, two concrete improvements and styling technique, be candid about cropped areas), recommendation (integer ID 0-"+(hairstyles.length-1)+" from menu below), reason (short string explaining how that exact option suits the visible features and overall style). Do not claim to see a result or diagnose medical conditions. Menu:\n"+menu,en);
   let data;
   try {data=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1))}catch{throw Error("no analysis")}
   if(!Number.isInteger(data?.recommendation)||!hairstyles[data.recommendation]||

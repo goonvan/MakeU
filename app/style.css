@@ -927,3 +927,5 @@ a {
 [data-edition=men] .look-detail strong,[data-edition=men] .picked-cloud{color:#162e49}
 [data-edition=men] .makeup-menu span{max-width:66%}
 @media(max-width:680px){[data-edition=men] .makeup-menu .mens-art{height:119%}}
+
+.trend-photo.men26{background-image:url("./men26.webp");background-size:500% 200%}

@@ -53,7 +53,7 @@ export const preset=(id,men=false)=>({...defaults,...hairCatalog(men)[id]?.[2],m
 
 export const mensFields={...fields,
  length:[fields.length[0],fields.length[1],["寸头","Buzz cut"],["短发","Short crop"],["中短发","Medium short"],["齐耳","Ear length"],["齐下巴","Chin length"],["齐肩","Shoulder length"],["长发","Long"]],
- bangs:[fields.bangs[0],fields.bangs[1],["露额","Open forehead"],["前刺","Spiky quiff"],["碎盖","Textured fringe"],["逗号刘海","Comma fringe"],["微分刘海","Curtains"],["侧梳","Side swept"],["背梳","Brushed back"]],
+ bangs:[fields.bangs[0],fields.bangs[1],["露额","Open forehead"],["前刺","Spiky quiff"],["碎盖","Textured fringe"],["逗号刘海","Comma fringe"],["微分刘海","Curtains"],["侧梳","Side swept"],["背梳","Brushed back"],["凯撒短刘海","Caesar short straight blunt fringe"],["微分碎盖","Slightly parted textured fringe"]],
  layers:[...fields.layers,["低渐变","Low fade"],["中渐变","Mid fade"],["高渐变","High fade"],["狼尾层次","Wolf mullet"]],
  color:[...fields.color,["银灰","Silver grey","#a5abb1"]]};
 const mensHair=[
@@ -66,6 +66,14 @@ const mensHair=[
  ["蓬松纹理烫","Soft perm",{length:4,texture:2,size:1,strength:1,position:2,color:2}],
  ["层次狼尾","Wolf mullet",{length:4,layers:9,bangs:5,color:1}],
  ["银灰短碎","Silver crop",{length:2,layers:4,bangs:3,color:10}],
- ["中长自然卷","Wavy flow",{length:5,part:2,layers:3,texture:2,color:1}]
+ ["中长自然卷","Wavy flow",{length:5,part:2,layers:3,texture:2,color:1}],
+ ["凯撒短寸","Caesar crop",{length:2,bangs:8,part:3,layers:7,texture:1,color:1}],
+ ["法式短碎","French crop",{length:2,bangs:3,layers:6,part:3,color:1}],
+ ["微分碎盖","Split fringe",{length:3,bangs:9,part:2,layers:3,texture:2,size:0,strength:0,position:0,color:1}],
+ ["中分鲍勃头","Center-part bob",{length:5,part:1,texture:1,ends:1,layers:1,color:1}],
+ ["后梳流动发","Bro flow",{length:5,texture:2,bangs:7,layers:3,position:1,color:1}]
 ];
 export const hairCatalog=men=>men?mensHair:hairstyles;
+
+export const mensHotHair=[12,11,10,5,6,7,13,14,9,0];
+export const mensOtherHair=mensHair.map((_,i)=>i).filter(i=>!mensHotHair.includes(i));
