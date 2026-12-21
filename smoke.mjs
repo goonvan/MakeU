@@ -8,7 +8,7 @@ process.env.UPSTASH_REDIS_REST_URL='https://test.upstash.io';
 process.env.UPSTASH_REDIS_REST_TOKEN='dummy-test';
 process.env.PORT='3851';
 const real=fetch;
-let calls=0,fail=false;
+let calls=0,fail=false,brief='',reviewed=false;
 global.fetch=async(url,opts)=>{
   if(url==='https://test.upstash.io'){
     const [cmd,...args]=JSON.parse(opts.body);
@@ -18,6 +18,11 @@ global.fetch=async(url,opts)=>{
     calls++;
     if(fail) throw Error("simulated service failure");
     await new Promise(r=>setTimeout(r,320));
+    if(url.endsWith('/chat/completions')){
+      const content=JSON.parse(opts.body).messages[0].content;
+      if(content.length===3)reviewed=true;
+      if(content[0].text.includes('salon stylist'))return Response.json({choices:[{message:{content:JSON.stringify({praise:'lovely',advice:'tips',plan:'plan'})}}]});
+    } else brief=opts.body.get('prompt');
     return Response.json({choices:[{message:{content:'ok'}}],data:[{b64_json:'/9j/'}]});
   }
   throw Error('unexpected');
@@ -49,6 +54,10 @@ try{
  await a.click('.back');
  await a.waitForSelector('.hero');
  await a.locator('.actions button').last().click();
+ await a.locator('.makeup-menu button').first().click();
+ await a.waitForSelector('.direct select');
+ await a.click('.back');
+ await a.locator('.makeup-menu button').last().click();
  await a.setInputFiles('input[type=file]','public/0.webp');
  await a.click('.start-makeup');
  await a.waitForSelector('[role=progressbar]');
@@ -80,11 +89,34 @@ try{
  assert.equal((await unlimited.json()).unlimited,true);
  assert.equal((await (await post()).json()).reason,'busy');
  await c.reload();
+ await c.click(".back");
  await c.locator('.mobile button').last().click();
  await c.getByText(/不限次数/).waitFor();
  await c.locator('.mobile button').first().click();
  await c.click('.actions button');
  await c.getByText(/不限次数/).waitFor();
+ await db.del('mu:cooldown');
+ await c.setInputFiles('#photo-picker','public/0.webp');
+ await c.click('.start-makeup');
+ await c.waitForSelector('.hair-result');
+ assert(brief.includes('Recommend ONE') && reviewed);
+ assert.equal(await c.locator('.hair-result h4').count(),3);
+ await c.getByText('原发型',{exact:true}).click();
+ await c.waitForSelector('.hair-result img[alt="原发型"]');
+ await c.getByText('自定义',{exact:true}).click();
+ const select=name=>c.getByRole('button',{name,exact:true}).click();
+ assert.equal(await c.getByText('卷度').count(),0);
+ for(const name of ['锁骨','卷发','水波纹','高层次','八字刘海','可可棕','中浅','冷调','挂耳染','玫瑰粉'])await select(name);
+ assert(await c.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await db.del('mu:cooldown');
+ await c.click('.start-makeup');
+ await c.waitForSelector('.hair-result');
+ for(const value of ['Collarbone','S waves','High layers','Curtain bangs','Cocoa brown','Medium light','Cool','Behind the ears','Rose'])assert(brief.includes(value));
+ assert(!brief.includes('ONLY makeup'));
+ await db.del('mu:cooldown');
+ const invalid=await c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index:0,photo:'data:image/jpeg;base64,/9j/',provider:'MiniMax',hair:{mode:'custom',bangs:'untrusted'}}});
+ assert.equal(invalid.status(),400);
+ console.log('navigation, hair recommendation, comparison, all custom settings, validation passed');
  await db.del(grant);
  assert.equal((await (await post()).json()).reason,'daily');
  console.log('private unlimited grant, cooldown, profile, revocation passed');

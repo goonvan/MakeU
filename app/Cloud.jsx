@@ -1,9 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import { looks, readPhoto } from "./engine";
+import { HairControls, HairResult } from "./Hair";
+import { defaults, visible } from "../hair.mjs";
 import { Download } from "lucide-react";
 const endpoint = "/api/makeup";
 
-export function Direct({ en, diagnosis, index, expired }) {
+export function Direct({ en, diagnosis, index, expired, hair }) {
+  const [design,change]=useState({...defaults,mode:"auto"});
+  const untouched=hair && design.mode==="custom" && !Object.keys(defaults).some(k=>visible(k,design)&&design[k]>0);
   const [photo, set] = useState("");
   const [look, choose] = useState(Math.max(0,index));
   const [error, fail] = useState(false);
@@ -29,15 +33,16 @@ export function Direct({ en, diagnosis, index, expired }) {
   },[]);
   return <div className="direct">
     <div className="allowance" aria-live="polite">
-      <strong>{quota?.unlimited ? t("试妆与诊断 · 不限次数","Unlimited try-ons and analysis") : quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("正在查询额度…","Checking access…")}</strong>
-      <small>{quota?.unlimited ? t("两次提交请间隔至少 30 秒。","Please wait 30 seconds between submissions.") : t("试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for try-on and analysis. Resets at midnight Beijing time.")}</small>
+      <strong>{quota?.unlimited ? t("发型、试妆与诊断 · 不限次数","Unlimited hair and makeup") : quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("正在查询额度…","Checking access…")}</strong>
+      <small>{quota?.unlimited ? t("两次提交请间隔至少 30 秒。","Please wait 30 seconds between submissions.") : t("发型、试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for hair and makeup. Resets at midnight Beijing time.")}</small>
     </div>
     {!photo && <p>{t("选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>}
 
+    {hair && !photo && <p>{t("请选择光线均匀、能看清发顶和发尾的正面照。","Use a well-lit front photo showing your hair from roots to ends.")}</p>}
     <label className={photo ? "picked-cloud" : ""} ref={preview}>
       {photo && <img src={photo} alt={t("原图","Original")} />}
-      {reading ? t("正在读取照片…","Reading photo…") : photo ? t("更换照片","Change photo") : diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
-      <input type="file" disabled={reading || working} accept="image/jpeg,image/png,image/webp" onChange={async e=>{
+      {reading ? t("正在读取照片…","Reading photo…") : photo ? t("更换照片","Change photo") : hair?t("选择发型照片","Choose portrait"):diagnosis?t("选择带妆照","Makeup photo"):t("选择素颜照","Bare-face photo")}
+      <input id="photo-picker" type="file" disabled={reading || working} accept="image/jpeg,image/png,image/webp" onChange={async e=>{
         const file=e.target.files[0]; if(!file)return; e.target.value="";
         set(""); fail(false); load(true);
         try { set((await readPhoto(file)).toDataURL("image/jpeg",.9)); }
@@ -45,13 +50,15 @@ export function Direct({ en, diagnosis, index, expired }) {
       }}/>
     </label>
     {error && <aside>{t("请选择 15 MB 以内的有效图片","Choose an image under 15 MB")}</aside>}
-    {!diagnosis && <label>{t("试妆风格","Look")}
+    {hair && <HairControls t={t} en={en} disabled={working} value={design} change={change} photo={photo}/>}
+    {untouched && <p>{t("至少调整一项造型或发色，再生成效果图。","Change at least one cut or color setting.")}</p>}
+    {!hair && !diagnosis && <label>{t("试妆风格","Look")}
       <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
         {looks.map((l,i)=><option key={i} value={i}>{l[+en]}</option>)}
       </select>
     </label>}
-    {photo && <>
-      <Cloud key={look} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
+    {photo && !untouched && <>
+      <Cloud key={hair?JSON.stringify(design):look} hair={hair?design:undefined} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
     </>}
     <small>{t("确认后，照片经中国香港服务器发送给 MiniMax。","After confirmation, photos go to MiniMax via Hong Kong.")}</small>
   </div>
@@ -79,7 +86,7 @@ function CloudProgress({ label, phase, en }) {
   </div>;
 }
 
-export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired }) {
+export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired, hair }) {
 
   const ready = "MiniMax",
     [result, set] = useState(null),
@@ -87,7 +94,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
   const t = (a, b) => (en ? b : a);
   const action = useRef(null);
   useEffect(() => {
-    action.current?.scrollIntoView({block:"center"});
+    if(!hair || result) action.current?.scrollIntoView({block:result?"start":"center"});
   },[result]);
   const messages = {
     daily:t("今日 3 次已用完，明天再来。","Daily limit reached. Try tomorrow."),
@@ -108,7 +115,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
   const limit = quota?.remaining === 0;
   const progress = {
     checking: t("正在检查剩余次数", "Checking free uses"),
-    generating: t("正在分析并生成效果图", "Analyzing and generating preview"),
+    generating: hair ? t("正在设计发型并分析效果","Styling and reviewing hair") : t("正在分析并生成效果图", "Analyzing and generating preview"),
     done: t("分析完成", "Analysis complete"),
     receiving: t("正在接收结果", "Receiving results"),
   }[state];
@@ -130,7 +137,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
         redirect: "error", signal: globalThis.AbortSignal?.timeout?.(480000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photo, en, index, diagnosis, provider: ready }),
+        body: JSON.stringify({ photo, en, index, diagnosis, hair, provider: ready }),
       });
       if(r.status===401) return expired();
       if (r.ok) status("receiving");
@@ -148,7 +155,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
   }
   return (
     <section className="cloud" ref={action}>
-      {result && <>
+      {result && !hair && <>
       <h3>{t("云端精修", "Cloud refinement")}</h3>
       <small>
         {t(
@@ -158,7 +165,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
       </small></>}
       {result ? (
         <>
-          {result.image ? (
+          {hair ? <HairResult result={result} photo={photo} t={t}/> : result.image ? (
             <img width="100%" src={result.image} alt="MakeU" />
           ) : (
             <aside>
@@ -168,17 +175,18 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
               )}
             </aside>
           )}
-          <p style={{ whiteSpace: "pre-wrap" }}>{result.advice.replaceAll("**", "")}</p>
+          {!hair && <p style={{ whiteSpace: "pre-wrap" }}>{result.advice.replaceAll("**", "")}</p>}
           {result.image && (
             <a className="black" href={result.image} download={result.image.startsWith("data:image/jpeg")?"MakeU-AI.jpg":"MakeU-AI.png"}>
               <Download />
-              {t("保存精修图", "Save refinement")}
+              {hair ? t("保存发型图","Save hairstyle") : t("保存精修图", "Save refinement")}
             </a>
           )}
+          {hair && <button className="hair-retry" onClick={()=>{set(null);document.querySelector(".hair-options")?.scrollIntoView({block:"start"})}}>{t("重新设计","Design again")}</button>}
         </>
       ) : progress ? <CloudProgress label={progress} phase={state} en={en} /> : (
         <button className="black start-makeup" onClick={run} disabled={limit}>
-          {diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
+          {hair ? t("生成发型效果图","Preview hairstyle") : diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
         </button>
       )}
       {!result && !progress && <aside role="status">{messages[limit ? "daily" : state] || ""}</aside>}

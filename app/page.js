@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight, ArrowLeft, House, Compass, UserRound } from "lucide-react";
+import { Scissors, Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight, ArrowLeft, House, Compass, UserRound } from "lucide-react";
 import { looks } from "./engine";
 import Account, { session } from "./Account";
 import { Direct } from "./Cloud";
@@ -16,10 +16,11 @@ export default function MakeU() {
   const t = (a, b) => (en ? b : a),
     name = (i) => looks[i][+en],
     diagnosis = page === 2,
-    studio = page === 1 || diagnosis;
+    hair = page === 6,
+    studio = page === 1 || diagnosis || page === 5 || hair;
   const nav = t(
-    ["首页", "智能试妆", "妆容诊断", "妆容灵感", "我的"],
-    ["Home", "Try on", "Analysis", "Explore", "Me"],
+    ["首页", "智能试妆", "妆容诊断", "妆容灵感", "我的","妆容设计","发型设计"],
+    ["Home", "Try on", "Analysis", "Explore", "Me","Makeup design","Hair design"],
   );
   const regions = t(
     ["底妆", "眉妆", "眼妆", "腮红", "唇妆", "修容"],
@@ -36,23 +37,31 @@ export default function MakeU() {
   }, [en]);
   useEffect(() => {
     let active=true;
-    if(!studio && page!==4) return;
+    if(page===5 || (!studio && page!==4)) return;
     session().then(name=>{if(active) identify(name)}).catch(()=>{if(active) identify(null)});
     return ()=>{active=false};
   },[page]);
-  function go(n, i = -1) {
-    if ((n === 1 || n === 2) && !studio) history.pushState({studio:n}, "", location.href);
-    if(n !== page) identify(undefined);
+  function display(n,i=-1) {
+    identify(undefined);
     visit(n);
     choose(i);
     setFilter(0);
-    window.scrollTo(0, 0);
+    window.scrollTo(0,0);
+  }
+  function go(n,i=-1) {
+    if(n===page) return;
+    if([1,2,5,6].includes(n)) {
+      if((n===1||n===2) && page!==5) history.pushState({studio:5}, "",location.href);
+      history.pushState({studio:n,index:i},"",location.href);
+    }
+    display(n,i);
   }
   useEffect(() => {
-    const back = () => { visit(0); choose(-1); window.scrollTo(0,0); };
-    window.addEventListener("popstate", back);
-    return () => window.removeEventListener("popstate", back);
-  }, []);
+    const back=()=>display(history.state?.studio || 0,history.state?.index ?? -1);
+    if(history.state?.studio) back();
+    window.addEventListener("popstate",back);
+    return ()=>window.removeEventListener("popstate",back);
+  },[]);
   function like(i) {
     const list = saved.includes(i)
       ? saved.filter((x) => x !== i)
@@ -86,7 +95,7 @@ export default function MakeU() {
     <div className={home ? "night" : "day"}>
       <header>
         <div className="wrap bar">
-          <button className="logo" onClick={() => studio && history.state?.studio ? history.back() : go(0)}>
+          <button className="logo" onClick={() => studio && history.state?.studio ? history.go(page===1||page===2?-2:-1) : go(0)}>
             MakeU
           </button>
           {!studio && <nav>{tabs}</nav>}
@@ -128,7 +137,7 @@ export default function MakeU() {
           </div>
           <div className="wrap intro">
             <div className="kicker">
-              <i /> AI MAKEUP STUDIO
+              <i /> AI BEAUTY STUDIO
             </div>
             <h1>
               {t(
@@ -146,19 +155,19 @@ export default function MakeU() {
             </h1>
             <p>
               {t(
-                "上传一张照片，找到适合你的妆容。",
-                "Find your signature look with a single photo.",
+                "上传一张照片，试试新发型和新妆容。",
+                "Explore new hairstyles and makeup with one photo.",
               )}
             </p>
             <div className="actions">
-              <button onClick={() => go(1)}>
-                <Sparkles />
-                {t("AI 智能试妆", "AI Try-on")}
+              <button onClick={() => go(6)}>
+                <Scissors />
+                {nav[6]}
                 <ArrowUpRight />
               </button>
-              <button onClick={() => go(2)}>
-                <ScanFace />
-                {t("AI 妆容诊断", "AI Analysis")}
+              <button onClick={() => go(5)}>
+                <Sparkles />
+                {nav[5]}
                 <ArrowUpRight />
               </button>
             </div>
@@ -254,12 +263,20 @@ export default function MakeU() {
             <ArrowLeft size={17} />
             {t("返回","Back")}
           </button>
-          <h2>AI {nav[page]}</h2>
-          {user===undefined ? <p>…</p> : user ? <Direct key={page+"-"+index+user} {...{en,diagnosis,index}} expired={()=>identify(null)} />
-            : <Account t={t} user={null} intent={nav[page]} onChange={identify}/>}
+          <h2>{nav[page]}</h2>
+          {page===5 ? <div className="makeup-menu">
+            {[1,2].map(n=><button key={n} onClick={()=>go(n)}>
+              <img src={n===1?"./0.webp":"./1.webp"} alt="" />
+              <span>{n===1?<Sparkles/>:<ScanFace/>}<strong>{nav[n]}</strong>
+              <small>{n===1?t("上传素颜照，预览不同妆容","Preview a look on your bare face"):t("上传带妆照，获取调整建议和效果图","Refine your makeup with tailored tips")}</small></span>
+              <ArrowUpRight/>
+            </button>)}
+          </div> : <>
+          {user===undefined ? <p>…</p> : user ? <Direct key={page+"-"+index+user} {...{en,diagnosis,index,hair}} expired={()=>identify(null)} />
+            : <Account t={t} user={null} intent={nav[page]} onChange={identify}/>}</>}
         </main>
       )}
-      <footer className="wrap">MakeU　·　AI MAKEUP STUDIO</footer>
+      <footer className="wrap">MakeU　·　AI BEAUTY STUDIO</footer>
       {!studio && <div className="mobile">{tabs}</div>}
     </div>
   );
