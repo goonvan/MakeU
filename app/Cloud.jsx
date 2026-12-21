@@ -2,22 +2,26 @@ import { useEffect, useState, useRef } from "react";
 import { readPhoto } from "./engine";
 import { looks, classicIds, trendingIds } from "../looks.mjs";
 import { LookDetail } from "./Trends";
-import { HairControls, HairResult } from "./Hair";
-import { defaults, visible } from "../hair.mjs";
-import { Download } from "lucide-react";
+import { MakeupControls } from "./Customize";
+import { HairControls, HairResult, HairCard, HairReport } from "./Hair";
+import { defaults, visible, preset, hairstyles } from "../hair.mjs";
+import { Download, ShieldCheck } from "lucide-react";
 const endpoint = "/api/makeup";
 
-export function Direct({ en, diagnosis, index, expired, hair }) {
-  const [design,change]=useState({...defaults,mode:"auto"});
+export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRecommendation }) {
+  const [custom,adjust]=useState(null);
+  const [design,change]=useState(()=>diagnosis && hair ? {mode:"diagnosis"} :
+    hair && hairstyles[index] ? preset(index) : {...defaults,mode:"auto"});
+  const settings=custom && Object.keys(custom).length ? custom : undefined;
   const untouched=hair && design.mode==="custom" && !Object.keys(defaults).some(k=>visible(k,design)&&design[k]>0);
-  const [photo, set] = useState("");
-  const [look, choose] = useState(looks[index] ? index : hair || diagnosis ? 0 : trendingIds[0]);
+  const [photo, set] = useState(initialPhoto||"");
+  const [look, choose] = useState(hair || diagnosis ? 0 : looks[index] ? index : trendingIds[0]);
   const [error, fail] = useState(false);
   const [reading, load] = useState(false);
   const [working, lock] = useState(false);
   const preview = useRef(null);
   useEffect(() => {
-    if(photo) preview.current?.scrollIntoView({block:"start"});
+    if(photo && photo!==initialPhoto) preview.current?.scrollIntoView({block:"start"});
   },[photo]);
   const t = (a,b)=>en?b:a;
   const [quota, update] = useState(null);
@@ -38,7 +42,6 @@ export function Direct({ en, diagnosis, index, expired, hair }) {
       <strong>{quota?.unlimited ? t("发型、试妆与诊断 · 不限次数","Unlimited hair and makeup") : quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("正在查询额度…","Checking access…")}</strong>
       <small>{quota?.unlimited ? t("两次提交请间隔至少 30 秒。","Please wait 30 seconds between submissions.") : t("发型、试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for hair and makeup. Resets at midnight Beijing time.")}</small>
     </div>
-    {!photo && <p>{t("选图后先在本机预览，确认后才发送给 MakeU 后端和 MiniMax。","Photos stay on your device until you confirm sending to MakeU and MiniMax.")}</p>}
 
     {hair && !photo && <p>{t("请选择光线均匀、能看清发顶和发尾的正面照。","Use a well-lit front photo showing your hair from roots to ends.")}</p>}
     <label className={photo ? "picked-cloud" : ""} ref={preview}>
@@ -52,7 +55,9 @@ export function Direct({ en, diagnosis, index, expired, hair }) {
       }}/>
     </label>
     {error && <aside>{t("请选择 15 MB 以内、短边至少 128 像素、长宽比不超过 3:1 的照片","Use an image under 15 MB, at least 128 px on both sides and at most 3:1")}</aside>}
-    {hair && <HairControls t={t} en={en} disabled={working} value={design} change={change} photo={photo}/>}
+    {hair && diagnosis && <p>{t("分析当前造型与面部轮廓的搭配，给出打理建议和一款推荐发型。","Get styling advice for your current hair and a recommended look.")}</p>}
+    {hair && !diagnosis && hairstyles[index] && design.mode==="custom" && <HairCard id={index} en={en}>{t("已带入这款发型，可继续调整","Preset applied. Adjust the details below.")}</HairCard>}
+    {hair && !diagnosis && <HairControls t={t} en={en} disabled={working} value={design} change={change} photo={photo}/>}
     {untouched && <p>{t("至少调整一项造型或发色，再生成效果图。","Change at least one cut or color setting.")}</p>}
     {!hair && !diagnosis && <label>{t("试妆风格","Look")}
       <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
@@ -62,10 +67,11 @@ export function Direct({ en, diagnosis, index, expired, hair }) {
       </select>
     </label>}
     {!hair && !diagnosis && <LookDetail id={look} en={en}/>}
+    {!hair && !diagnosis && <MakeupControls value={custom} change={adjust} disabled={working} t={t} en={en} photo={photo}/>}
     {photo && !untouched && <>
-      <Cloud key={hair?JSON.stringify(design):look} hair={hair?design:undefined} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
+      <Cloud key={JSON.stringify([look,design,custom])} custom={settings} tryRecommendation={tryRecommendation} hair={hair?design:undefined} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
     </>}
-    <small>{t("确认后，照片经中国香港服务器发送给 MiniMax。","After confirmation, photos go to MiniMax via Hong Kong.")}</small>
+    <small className="privacy-note"><ShieldCheck size={17}/>{t("你的照片仅用于本次分析与生成。MakeU 不保存原照或效果图，也不会公开展示。","MakeU uses photos for this request only. We do not store or publish your photos or results.")}</small>
   </div>
 }
 
@@ -91,7 +97,7 @@ function CloudProgress({ label, phase, en }) {
   </div>;
 }
 
-export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired, hair }) {
+export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired, hair, custom, tryRecommendation }) {
 
   const ready = "MiniMax",
     [result, set] = useState(null),
@@ -99,7 +105,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
   const t = (a, b) => (en ? b : a);
   const action = useRef(null);
   useEffect(() => {
-    if(!hair || result) action.current?.scrollIntoView({block:result?"start":"center"});
+    if(result || diagnosis) action.current?.scrollIntoView({block:result?"start":"center"});
   },[result]);
   const messages = {
     daily:t("今日 3 次已用完，明天再来。","Daily limit reached. Try tomorrow."),
@@ -121,7 +127,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
   const limit = quota?.remaining === 0;
   const progress = {
     checking: t("正在检查剩余次数", "Checking free uses"),
-    generating: hair ? t("正在设计发型并分析效果","Styling and reviewing hair") : t("正在分析并生成效果图", "Analyzing and generating preview"),
+    generating: hair && diagnosis ? t("正在分析发型并匹配推荐","Analyzing your hairstyle") : hair ? t("正在设计发型并分析效果","Styling and reviewing hair") : t("正在分析并生成效果图", "Analyzing and generating preview"),
     done: t("分析完成", "Analysis complete"),
     receiving: t("正在接收结果", "Receiving results"),
   }[state];
@@ -143,7 +149,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
         redirect: "error", signal: globalThis.AbortSignal?.timeout?.(480000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photo, en, index, diagnosis, hair, provider: ready }),
+        body: JSON.stringify({ photo, en, index, diagnosis, hair, custom, provider: ready }),
       });
       if(r.status===401) return expired();
       if (r.ok) status("receiving");
@@ -171,7 +177,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
       </small></>}
       {result ? (
         <>
-          {hair ? <HairResult result={result} photo={photo} t={t}/> : result.image ? (
+          {hair && diagnosis ? <HairReport unlimited={quota?.unlimited} result={result} t={t} en={en} tryOn={()=>tryRecommendation(photo,result.recommendation)}/> : hair ? <HairResult result={result} photo={photo} t={t}/> : result.image ? (
             <img width="100%" src={result.image} alt="MakeU" />
           ) : (
             <aside>
@@ -188,11 +194,11 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
               {hair ? t("保存发型图","Save hairstyle") : t("保存精修图", "Save refinement")}
             </a>
           )}
-          {hair && <button className="hair-retry" onClick={()=>{set(null);document.querySelector(".hair-options")?.scrollIntoView({block:"start"})}}>{t("重新设计","Design again")}</button>}
+          {hair && !diagnosis && <button className="hair-retry" onClick={()=>{set(null);document.querySelector(".hair-options")?.scrollIntoView({block:"start"})}}>{t("重新设计","Design again")}</button>}
         </>
       ) : progress ? <CloudProgress label={progress} phase={state} en={en} /> : (
         <button className="black start-makeup" onClick={run} disabled={limit}>
-          {hair ? t("生成发型效果图","Preview hairstyle") : diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
+          {hair && diagnosis ? t("开始发型诊断","Analyze hairstyle") : hair ? t("生成发型效果图","Preview hairstyle") : diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
         </button>
       )}
       {!result && !progress && <aside role="status">{messages[limit ? "daily" : state] || ""}</aside>}

@@ -1,6 +1,6 @@
-import {looks} from "./looks.mjs";
+import {looks,makeupBrief} from "./looks.mjs";
 import {decode,dimensions,segment,composite,encode} from "./portrait.mjs";
-import { brief } from "./hair.mjs";
+import { brief, hairstyles, preset } from "./hair.mjs";
 const mini = !!process.env.MINIMAX_API_KEY;
 const key = process.env.MINIMAX_API_KEY?.trim() || process.env.OPENAI_API_KEY;
 const provider = mini ? "MiniMax" : "OpenAI";
@@ -47,7 +47,7 @@ export async function generate(req, reserve) {
     diagnosis,
     index,
     en,
-    hair,
+    hair, custom,
     provider: confirmed,
   } = JSON.parse(Buffer.concat(chunks));
   if (
@@ -58,8 +58,11 @@ export async function generate(req, reserve) {
     index >= looks.length
   )
     throw Error("invalid");
-  const design = hair===undefined ? null : brief(hair);
-  if(design && (!mini || diagnosis)) throw Error("invalid");
+  const hairCheck=hair?.mode==="diagnosis" && diagnosis===true;
+  if(hair!==undefined && (!mini || (diagnosis && !hairCheck))) throw Error("invalid");
+  const design=hair===undefined||hairCheck?null:brief(hair);
+  if(custom!==undefined && (hair!==undefined || diagnosis))throw Error("invalid");
+  const overrides=custom===undefined?"":makeupBrief(custom);
   let source,size;
   if(mini) {
     try {
@@ -74,11 +77,12 @@ export async function generate(req, reserve) {
       throw Error("invalid");
     await reserve();
   }
+  if(hairCheck) return diagnoseHair(photo,en);
   if(design) return designHair(photo,design,en,source,size);
   const look = looks[index][2];
   const goal = diagnosis
     ? "Refine the existing makeup with specific corrections, preserving its style."
-    : "Tailor this look to this person: " + look;
+    : "Tailor this look to this person: " + look + (overrides ? ". Custom choices override every conflicting detail in the base look and notes. Apply exactly: "+overrides : "");
   const vision = {
     model: process.env.VISION_MODEL || "gpt-4.1-mini",
     store: false,
@@ -173,6 +177,16 @@ async function stylist(images, prompt, en) {
   const text=response.choices?.[0]?.message?.content?.replace(/<think>[^]*?<\/think>/gi,"").trim();
   if(!text) throw Error("no analysis");
   return text;
+}
+
+async function diagnoseHair(photo,en){
+  const menu=hairstyles.map((h,i)=>i+" "+h[1]+" "+brief(preset(i)).split("details. ").at(-1)).join("\n");
+  const text=await stylist([photo],"You are a salon stylist assessing the CURRENT hairstyle. Return ONLY JSON with fields advice (string: describe the visible shape, part, texture, color and framing, what works, two concrete improvements and styling technique, be candid about cropped areas), recommendation (integer ID 0-9 from menu below), reason (short string explaining how that exact option suits the visible features and overall style). Do not claim to see a result or diagnose medical conditions. Menu:\n"+menu,en);
+  let data;
+  try {data=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1))}catch{throw Error("no analysis")}
+  if(!Number.isInteger(data?.recommendation)||!hairstyles[data.recommendation]||
+    ![data.advice,data.reason].every(x=>typeof x==="string" && x.trim())) throw Error("no analysis");
+  return {advice:data.advice,recommendation:data.recommendation,explanation:data.reason};
 }
 
 async function designHair(photo,design,en,source,size) {

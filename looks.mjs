@@ -23,3 +23,24 @@ export const featured = [
 export const looks = [...classics,...featured];
 export const trendingIds = featured.map((_,i)=>classics.length+i);
 export const classicIds = classics.map((_,i)=>i);
+
+export const cosmetics={
+  finish:[["底妆","Base"],["轻透水光","Dewy"],["柔焦半哑光","Soft satin"],["丝绒雾面","Velvet matte"]],
+  brow:[["眉形","Brows"],["自然毛流","Feathered"],["柔和弯眉","Soft arch"],["平直眉","Straight"],["上挑眉","Lifted"]],
+  shadow:[["眼影","Eyeshadow"],["大地棕","Earthy brown","#94694b"],["玫瑰粉","Rose","#d78295"],["冷灰紫","Mauve","#927994"],["香槟金","Champagne","#d3ac73"],["烟熏灰","Smoke","#61565f"]],
+  liner:[["眼线","Eyeliner"],["内眼线","Tightline"],["自然延长","Soft extension"],["上挑猫眼","Cat eye"],["微垂眼线","Downturned"]],
+  blush:[["腮红","Blush"],["蜜桃橘","Peach","#f39d7a"],["草莓粉","Strawberry","#ed859b"],["杏仁棕","Almond","#b67762"],["淡紫","Lilac","#c696ca"]],
+  lips:[["唇色","Lips"],["裸杏","Apricot","#d49382"],["豆沙","Dusty rose","#ae6472"],["番茄红","Tomato red","#c94233"],["莓果","Berry","#972f57"],["红棕","Brick","#943c30"]],
+  gloss:[["唇妆质地","Lip finish"],["水光","Glossy"],["缎光","Satin"],["哑光","Matte"]],
+  contour:[["修容","Contour"],["轻柔","Soft"],["立体","Sculpted"],["不修容","None"]],
+  intensity:[["妆感","Intensity"],["清淡","Sheer"],["日常","Everyday"],["浓郁","Bold"]]
+};
+export function makeupBrief(values){
+  if(!values || typeof values!=="object" || Array.isArray(values))throw Error("invalid");
+  const entries=Object.entries(values);
+  if(!entries.length)throw Error("invalid");
+  return entries.map(([k,i])=>{
+    if(!Object.hasOwn(cosmetics,k)||!Number.isInteger(i)||i<1||i>=cosmetics[k].length)throw Error("invalid");
+    return cosmetics[k][0][1]+" = "+cosmetics[k][i][1];
+  }).join("; ");
+}

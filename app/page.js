@@ -4,6 +4,8 @@ import { Scissors, Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight
 import { looks, trendingIds, classicIds } from "../looks.mjs";
 import { LookArt, TrendNotes } from "./Trends";
 import Account, { session } from "./Account";
+import { hairstyles } from "../hair.mjs";
+import { HairArt } from "./Hair";
 import { Direct } from "./Cloud";
 
 const allIds = [...trendingIds,...classicIds];
@@ -12,16 +14,19 @@ export default function MakeU() {
     [page, visit] = useState(0),
     [saved, save] = useState([]),
     [filter, setFilter] = useState(0);
+  const [hairGallery,showHair]=useState(false);
+  const [handoff,transfer]=useState(null);
   const [user,identify] = useState(undefined);
   const [index, choose] = useState(-1);
   const t = (a, b) => (en ? b : a),
-    name = (i) => looks[i][+en],
-    diagnosis = page === 2,
-    hair = page === 6,
-    studio = page === 1 || diagnosis || page === 5 || hair;
+    name = (i) => (i>=100 ? hairstyles[i-100] : looks[i])[+en],
+    diagnosis = page === 2 || page === 8,
+    hair = page === 7 || page === 8,
+    menu = page === 5 || page === 6,
+    studio = page === 1 || diagnosis || menu || hair;
   const nav = t(
-    ["首页", "智能试妆", "妆容诊断", "妆容灵感", "我的","妆容设计","发型设计"],
-    ["Home", "Try on", "Analysis", "Explore", "Me","Makeup design","Hair design"],
+    ["首页", "智能试妆", "妆容诊断", "灵感", "我的","妆容设计","发型设计","智能试发","发型诊断"],
+    ["Home", "Try on", "Analysis", "Inspiration", "Me","Makeup design","Hair design","Try hairstyles","Hair analysis"],
   );
   useEffect(() => {
     try {
@@ -34,11 +39,12 @@ export default function MakeU() {
   }, [en]);
   useEffect(() => {
     let active=true;
-    if(page===5 || (!studio && page!==4)) return;
+    if(menu || (!studio && page!==4)) return;
     session().then(name=>{if(active) identify(name)}).catch(()=>{if(active) identify(null)});
     return ()=>{active=false};
   },[page]);
   function display(n,i=-1) {
+    transfer(null);
     identify(undefined);
     visit(n);
     choose(i);
@@ -47,11 +53,20 @@ export default function MakeU() {
   }
   function go(n,i=-1) {
     if(n===page) return;
-    if([1,2,5,6].includes(n)) {
-      if((n===1||n===2) && page!==5) history.pushState({studio:5}, "",location.href);
+    if(n===3)showHair(false);
+    if([1,2,5,6,7,8].includes(n)) {
+      const parent=(n===1||n===2)?5:(n===7||n===8)?6:null;
+      if(parent && page!==parent) history.pushState({studio:parent}, "",location.href);
       history.pushState({studio:n,index:i},"",location.href);
     }
     display(n,i);
+  }
+  function tryRecommendation(photo,id){
+    history.replaceState({studio:7,index:id},"",location.href);
+    transfer({photo,user});
+    visit(7);
+    choose(id);
+    window.scrollTo(0,0);
   }
   useEffect(() => {
     const back=()=>display(history.state?.studio || 0,history.state?.index ?? -1);
@@ -68,7 +83,9 @@ export default function MakeU() {
       localStorage.likes = JSON.stringify(list);
     } catch {}
   }
-  const ids = page===4 ? allIds.filter(i=>saved.includes(i)) :
+  const hairIds=hairstyles.map((_,i)=>100+i);
+  const ids = page===4 ? [...hairIds,...allIds].filter(i=>saved.includes(i)) :
+    page===3 && hairGallery ? hairIds :
     page===0 || filter===1 ? trendingIds : filter===2 ? classicIds : allIds;
   const home = page === 0;
   const tabs = [0,3,4].map(i => {
@@ -89,7 +106,7 @@ export default function MakeU() {
     <div className={home ? "night" : "day"}>
       <header>
         <div className="wrap bar">
-          <button className="logo" onClick={() => studio && history.state?.studio ? history.go(page===1||page===2?-2:-1) : go(0)}>
+          <button className="logo" onClick={() => studio && history.state?.studio ? history.go(menu?-1:-2) : go(0)}>
             MakeU
           </button>
           {!studio && <nav>{tabs}</nav>}
@@ -183,7 +200,11 @@ export default function MakeU() {
             {user===undefined ? <p>…</p> : <Account t={t} user={user} onChange={identify}/>}
             <h3 className="favorites">{t("我的收藏","My favorites")}</h3>
           </>}
-          {page === 3 && (
+          {page===3 && <div className="hair-mode inspiration-mode">
+            <button aria-pressed={!hairGallery} onClick={()=>showHair(false)}><Sparkles size={17}/>{t("妆容灵感","Makeup")}</button>
+            <button aria-pressed={hairGallery} onClick={()=>showHair(true)}><Scissors size={17}/>{t("发型灵感","Hair")}</button>
+          </div>}
+          {page === 3 && !hairGallery && (
             <div className="chips">
               {t(
                 ["全部", "2026 热门", "经典妆容"],
@@ -202,8 +223,8 @@ export default function MakeU() {
           <div className="grid">
             {ids.map((i) => (
               <article key={i}>
-                <button className="look" onClick={() => go(1, i)}>
-                  <LookArt id={i}/>
+                <button className="look" onClick={() => i>=100 ? go(7,i-100) : go(1,i)}>
+                  {i>=100?<HairArt id={i-100}/>:<LookArt id={i}/>}
                   <b>
                     {name(i)}
                     <ArrowUpRight size={19} />
@@ -228,7 +249,7 @@ export default function MakeU() {
               <Heart />
               <p>
                 {t(
-                  "点亮妆容上的爱心，即可收藏到这台设备。",
+                  "点亮妆容或发型上的爱心，即可收藏到这台设备。",
                   "Tap a heart to save looks on this device.",
                 )}
               </p>
@@ -237,7 +258,7 @@ export default function MakeU() {
               </button>
             </center>
           )}
-          {(home || (page===3 && filter!==2)) && <TrendNotes t={t}/>}
+          {(home || (page===3 && !hairGallery && filter!==2)) && <TrendNotes t={t}/>}
         </main>
       ) : (
         <main className="wrap studio">
@@ -246,15 +267,15 @@ export default function MakeU() {
             {t("返回","Back")}
           </button>
           <h2>{nav[page]}</h2>
-          {page===5 ? <div className="makeup-menu">
-            {[1,2].map(n=><button key={n} onClick={()=>go(n)}>
-              <img src={n===1?"./0.webp":"./1.webp"} alt="" />
-              <span>{n===1?<Sparkles/>:<ScanFace/>}<strong>{nav[n]}</strong>
-              <small>{n===1?t("上传素颜照，预览不同妆容","Preview a look on your bare face"):t("上传带妆照，获取调整建议和效果图","Refine your makeup with tailored tips")}</small></span>
+          {menu ? <div className="makeup-menu">
+            {(page===6?[7,8]:[1,2]).map(n=><button key={n} onClick={()=>go(n)}>
+              {page===6 ? <HairArt id={n===7?3:1}/> : <img src={n===1?"./0.webp":"./1.webp"} alt="" />}
+              <span>{n===7?<Scissors/>:n===1?<Sparkles/>:<ScanFace/>}<strong>{nav[n]}</strong>
+              <small>{n===7?t("智能推荐或自定义造型与发色","Get a recommendation or customize your cut and color"):n===8?t("分析当前发型，推荐适合你的造型","Review your hair and find a new style"):n===1?t("上传素颜照，预览不同妆容","Preview a look on your bare face"):t("上传带妆照，获取调整建议和效果图","Refine your makeup with tailored tips")}</small></span>
               <ArrowUpRight/>
             </button>)}
           </div> : <>
-          {user===undefined ? <p>…</p> : user ? <Direct key={page+"-"+index+user} {...{en,diagnosis,index,hair}} expired={()=>identify(null)} />
+          {user===undefined ? <p>…</p> : user ? <Direct key={page+"-"+index+user} {...{en,diagnosis,index,hair,tryRecommendation}} initialPhoto={handoff?.user===user ? handoff.photo : ""} expired={()=>{transfer(null);identify(null)}} />
             : <Account t={t} user={null} intent={nav[page]} onChange={identify}/>}</>}
         </main>
       )}
