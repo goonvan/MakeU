@@ -147,7 +147,22 @@ try{
  const [chooser] = await Promise.all([c.waitForEvent('filechooser'), c.click('.upload-plus')]);
  await chooser.setFiles('public/0.webp');
  await c.waitForSelector('.picked-cloud img');
+ for(const [status,body,expected] of [
+   [503,'{}',/账号或额度服务暂时不可用/],
+   [504,'Bad Gateway',/网关超时/],
+   [200,'{"stage":"rendering"}\n\n',/正在生成发型效果图 · 连接中断/],
+   [200,'{"stage":"planning"}\n{"status":502,"data":{"reason":"rate"}}\n',/正在分析照片并设计发型 · 模型服务繁忙/]
+ ]){
+   const handler=route=>route.request().method()===(status===503?'GET':'POST')?
+     route.fulfill({status,body,contentType:'application/x-ndjson'}):route.continue();
+   await c.route('**/api/makeup',handler);
+   await c.click('.start-makeup');
+   await c.getByText(expected).waitFor();
+   await c.unroute('**/api/makeup',handler);
+ }
+ const streamed=c.waitForResponse(r=>r.url().endsWith('/api/makeup')&&r.request().method()==='POST');
  await c.click('.start-makeup');
+ assert.match((await streamed).headers()['content-type'],/ndjson/);
  await c.waitForSelector('.hair-result');
  assert.equal(await c.locator('.hair-result img').evaluate(img=>img.naturalWidth),1080);
  assert(brief.includes('在原照片上局部修改头发') && reviewed);

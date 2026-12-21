@@ -9,7 +9,7 @@ const base = mini
     ? "https://api.minimax.io/v1/"
     : "https://api.minimax.cn/v1/"
   : "https://api.openai.com/v1/";
-async function requestModel(endpoint, body) {
+async function requestModel(endpoint, body,deadline) {
   const json = !(body instanceof FormData);
   const r = await fetch(base + endpoint, {
     method: "POST",
@@ -19,7 +19,8 @@ async function requestModel(endpoint, body) {
       ...(json ? { "Content-Type": "application/json" } : {}),
     },
     body: json ? JSON.stringify(body) : body,
-    signal: AbortSignal.timeout(endpoint === "images/edits" ? 300000 : 90000),
+    signal: AbortSignal.timeout(Math.max(1,Math.min(endpoint === "images/edits" ? 300000 : 90000,
+      deadline ? deadline-Date.now() : Infinity))),
   });
   const data = await r.json().catch(() => null);
   const code = Number(data?.base_resp?.status_code || data?.error?.code || 0);
@@ -34,7 +35,8 @@ async function requestModel(endpoint, body) {
   }
   return data;
 }
-export async function generate(req, reserve) {
+export async function generate(req, reserve, progress=()=>{}) {
+  const deadline=Date.now()+380000;
   let chunks = [],
     received = 0;
   for await (const buf of req) {
@@ -81,7 +83,7 @@ export async function generate(req, reserve) {
     await reserve();
   }
   if(hairCheck) return diagnoseHair(photo,en,men);
-  if(design) return designHair(photo,design+(men?" Use a men’s salon aesthetic, consider side volume and taper, leave facial hair untouched. ":""),en,source,size,men && hair.mode==="auto");
+  if(design) return designHair(photo,design+(men?" Use a men’s salon aesthetic, consider side volume and taper, leave facial hair untouched. ":""),en,source,size,men && hair.mode==="auto",progress,deadline);
   const natural=mini && men && autoMakeup;
   const look = looks[index][2];
   const goal = natural
@@ -153,7 +155,7 @@ export async function generate(req, reserve) {
   return {advice,image};
 }
 
-async function editImage(photo,prompt,size) {
+async function editImage(photo,prompt,size,deadline) {
   const data = new FormData();
   data.set(
     "model",
@@ -175,14 +177,14 @@ async function editImage(photo,prompt,size) {
   );
   data.set("prompt",prompt);
   try {
-    const result = await requestModel("images/edits",data);
+    const result = await requestModel("images/edits",data,deadline);
     const bytes = result.data?.[0]?.b64_json;
-    if (!bytes) return null;
+    if (!bytes) throw Error("no analysis");
     return (bytes.startsWith("/9j/") ? "data:image/jpeg;base64," : "data:image/png;base64,") + bytes;
-  } catch { return null; }
+  } catch(err) { if(deadline)throw err; return null; }
 }
 
-async function stylist(images, prompt, en) {
+async function stylist(images, prompt, en,deadline) {
   const response=await requestModel("chat/completions",{
     model:process.env.MINIMAX_VISION_MODEL || "MiniMax-M3.1-Flash",
     messages:[{role:"user",content:[
@@ -190,7 +192,7 @@ async function stylist(images, prompt, en) {
       ...images.map(url=>({type:"image_url",image_url:{url}}))
     ]}],
     max_tokens:4096
-  });
+  },deadline);
   const text=response.choices?.[0]?.message?.content?.replace(/<think>[^]*?<\/think>/gi,"").trim();
   if(!text) throw Error("no analysis");
   return text;
@@ -215,42 +217,46 @@ export function cutSpec(text){
   return [cut||parts[0],parts[1],parts[2]].join(" · ");
 }
 
-async function designHair(photo,design,en,source,size,verify=false) {
+async function designHair(photo,design,en,source,size,verify,progress,deadline) {
+  progress("planning");
   const originalMask=await segment(source);
   const close=originalMask.n>14000;
   const framing=close?"Very tight crop. Design for hair visible within this exact crop. Focus on hair color, face-framing strands and fringe; do not request a full hairstyle view, a bun, or any new pose. ":"";
   const text=await stylist([photo], "You are a thoughtful salon stylist. "+design+framing+(verify?
     " Return ONLY a flat JSON object with three short string fields. praise: one specific compliment. advice: two practical upkeep tips for the ORIGINAL style, no proposed new cut or dye. plan: ONE concise mens hairstyle recommendation based on the photo, only three parts: named haircut with length category (no color words), clear visible texture or layering change, and a different natural solid color. Separate the three parts with | and mention color ONLY in the last part. Aim for a flattering, realistic haircut that suits existing growth patterns. Keep under 25 words. No measurements, styling directions, extra constraints, alternatives or embedded quotes. The exact visible details will be assessed after editing.":
-    " Return only a flat JSON object with exactly four string fields. edit: a short, literal description of only the desired visible hair texture, cut and colors in under 35 words for an image editor. No face, camera, pose or styling instructions outside the visible hair. praise: one warm, specific compliment about a visible styling strength, no generic flattery. advice: describe the original hair and two actionable ways to improve it including placement or styling technique, without criticizing the person. plan: one precise salon brief explaining length, texture and curl size, layers, fringe, color depth, undertone and highlights, tied to face outline, visible features and aesthetic. Be honest about obscured details. Do not claim to have seen a generated result."),en);
+    " Return only a flat JSON object with exactly four string fields. edit: a short, literal description of only the desired visible hair texture, cut and colors in under 35 words for an image editor. No face, camera, pose or styling instructions outside the visible hair. praise: one warm, specific compliment about a visible styling strength, no generic flattery. advice: describe the original hair and two actionable ways to improve it including placement or styling technique, without criticizing the person. plan: one precise salon brief explaining length, texture and curl size, layers, fringe, color depth, undertone and highlights, tied to face outline, visible features and aesthetic. Be honest about obscured details. Do not claim to have seen a generated result."),en,deadline);
   let notes;
   try {notes=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1))} catch {throw Error("no analysis")}
   if(!["advice","plan","praise"].every(k=>typeof notes?.[k]==="string" && notes[k].trim())) throw Error("no analysis");
   const {praise,advice}=notes;
   const plan=verify?cutSpec(notes.plan):notes.plan;
   const changes=typeof notes.edit==="string" && notes.edit.trim()?notes.edit.slice(0,380):plan.slice(0,500);
+  progress("rendering");
   const candidate=await editImage(photo,
     "在原照片上局部修改头发，原片构图和人物完全不动。"+(close?"保持现有面部特写和画面裁切，只改画框内可见的发丝，不扩图，不为了展示新发型而拉远镜头。":"")+
     "头发改为："+(verify?"男士发型局部改造。逐项落实以下方案中的剪裁和长短、纹理层次和发色，其他细节自然衔接。发际线干净，保留真实发丝，清除旧发残影。唯一方案："+plan:design.startsWith("Follow")?design:changes)+
-    "。原图眼睛、鼻尖、嘴唇、下巴在画面中的位置和大小固定，保持原有脸型、五官、表情、视线、妆容、光线、背景、拍摄角度。严禁转头、改变姿势、缩放或美颜。",size);
+    "。原图眼睛、鼻尖、嘴唇、下巴在画面中的位置和大小固定，保持原有脸型、五官、表情、视线、妆容、光线、背景、拍摄角度。严禁转头、改变姿势、缩放或美颜。",size,deadline);
   let image=null;
   if(candidate) {
+    progress("aligning");
     try {
       const edited=decode(candidate);
       image=encode(composite(source,originalMask,edited,await segment(edited),verify));
     } catch {throw Error("alignment")}
   }
   let review=null;
+  if(image)progress("reviewing");
   if(verify){
     if(!image)throw Error("no analysis");
     const check=await stylist([photo,image],"First photo: before. Second photo: result. Compare ONLY visible hair in the second to the required specification: "+plan+
-      ". First line must be exactly MATCH or MISMATCH in English. Use MISMATCH if the cut is unchanged or clearly conflicts with the required length, fringe, part, sides, texture or color. Allow natural variation, ignore imperceptible measurements. If matched, follow with a practical salon brief based only on the second photo, describing visible fringe, part, ear coverage, sides, top texture and color. Explain how it frames the features and give one upkeep tip. No invented measurements. If mismatched, describe the conflict.",en);
+      ". First line must be exactly MATCH or MISMATCH in English. Use MISMATCH if the cut is unchanged or clearly conflicts with the required length, fringe, part, sides, texture or color. Allow natural variation, ignore imperceptible measurements. If matched, follow with a practical salon brief based only on the second photo, describing visible fringe, part, ear coverage, sides, top texture and color. Explain how it frames the features and give one upkeep tip. No invented measurements. If mismatched, describe the conflict.",en,deadline);
     if(/^MISMATCH\b/i.test(check))throw Object.assign(Error("mismatch"),{upstream:{reason:"mismatch"}});
     if(!/^MATCH\b/i.test(check))throw Error("no analysis");
     review=check.replace(/^MATCH[\s:：.-]*/i,"");
     if(!review.trim())throw Error("no analysis");
   } else if(image) {
     try {
-      review=await stylist([photo,image],"The first photo is the original. The second is the generated hairstyle. Compare visible differences and describe the actual effect in the second image in 3 short sentences. Explain how the new cut frames the features and how the color works with the overall look. Give a specific maintenance tip. If little changed, say so. Avoid claiming invisible changes.",en);
+      review=await stylist([photo,image],"The first photo is the original. The second is the generated hairstyle. Compare visible differences and describe the actual effect in the second image in 3 short sentences. Explain how the new cut frames the features and how the color works with the overall look. Give a specific maintenance tip. If little changed, say so. Avoid claiming invisible changes.",en,deadline);
     } catch { /* Keep the preview if the optional comparison is unavailable. */ }
   }
   return {advice,praise,plan,image,review};

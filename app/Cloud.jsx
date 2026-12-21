@@ -7,6 +7,29 @@ import { HairControls, HairResult, HairCard, HairReport } from "./Hair";
 import { defaults, visible, preset, hairCatalog, mensHotHair, mensOtherHair } from "../hair.mjs";
 import { Download, ShieldCheck, Sparkles, LayoutGrid, SlidersHorizontal, Plus } from "lucide-react";
 const endpoint = "/api/makeup";
+const streamType="application/x-ndjson";
+async function readResult(response,stage){
+  if(!response.headers.get("content-type")?.includes(streamType))return response.json();
+  const reader=response.body.getReader(), decoder=new TextDecoder();
+  let pending="";
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)throw Error("incomplete");
+    pending+=decoder.decode(value,{stream:true});
+    let end;
+    while((end=pending.indexOf("\n"))>=0){
+      const line=pending.slice(0,end);
+      pending=pending.slice(end+1);
+      if(!line.trim())continue;
+      const frame=JSON.parse(line);
+      if(frame.data)return frame.data;
+      if(["planning","rendering","aligning","reviewing"].includes(frame.stage))stage(frame.stage);
+    }
+  }
+}
+function httpError(code){
+  return ({400:"invalid",403:"forbidden",408:"gateway",413:"size",429:"busy",502:"gateway",503:"offline",504:"gateway"})[code];
+}
 
 export function Direct(props){
   const [photo,set]=useState(props.initialPhoto||"");
@@ -157,47 +180,69 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
     mismatch:t("生成的发型与推荐方案不符，本次不计入个人额度。请稍后重试。","The preview did not match the cut. No personal trial used. Please try again later."),
     empty:t("未获得完整结果，本次不计入个人额度。请稍后重试。","No complete result. No personal trial used. Please try again later."),
     provider:t("模型暂时无法完成分析，请稍后重试。","The model could not complete this analysis."),
-    error:t("云端请求失败，请检查网络或稍后再试。","Cloud unavailable. Check your network or retry later."),
+    offline:t("账号或额度服务暂时不可用，请稍后再试。","Account service unavailable. Try later."),
+    gateway:t("网关超时或未收到有效响应，请稍后再试。","Gateway timed out or returned an invalid response."),
+    invalid:t("请求格式有误，请刷新页面后重新选照片。","Invalid request. Reload and select a photo again."),
+    size:t("照片过大，请缩小后重试。","Please use a smaller image."),
+    forbidden:t("请求被拒绝，请在浏览器打开 makeu.top 后重试。","Open makeu.top in your browser and retry."),
+    checkingFailed:t("查询次数失败，照片尚未发送，请检查网络后重试。","Could not check access. Photo not sent."),
+    interrupted:t("连接中断或响应不完整，请保持页面打开，稍后再试。","Connection interrupted or incomplete response. Keep this page open and retry later."),
   };
+  const [detail,describe]=useState("");
   const limit = quota?.remaining === 0;
-  const progress = {
+  const phases = {
+    uploading:t("正在提交照片","Submitting photo"),
+    planning:t("正在分析照片并设计发型","Planning hairstyle"),
+    rendering:t("正在生成发型效果图","Generating hair preview"),
+    aligning:t("正在对齐原图","Aligning portrait"),
+    reviewing:t("正在复核发型效果","Reviewing hairstyle"),
     checking: t("正在检查剩余次数", "Checking free uses"),
     generating: hair && diagnosis ? t("正在分析发型并匹配推荐","Analyzing your hairstyle") : hair ? t("正在设计发型并分析效果","Styling and reviewing hair") : t("正在分析并生成效果图", "Analyzing and generating preview"),
     done: t("分析完成", "Analysis complete"),
     receiving: t("正在接收结果", "Receiving results"),
-  }[state];
+  };
+  const progress=phases[state];
   async function run() {
     if (!confirm(quota?.unlimited ? t("同意将这张照片发送给 MiniMax？本账号不限次数。","Send this photo to MiniMax? Unlimited uses.") : t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial."))) return;
     lock?.(true);
+    describe("");
+    let phase="checking",code;
+    const stage=name=>{phase=name;status(name)};
     try {
       {
         status("checking");
-        const check = await fetch(endpoint,{cache:"no-store",redirect:"error"});
+        const check = await fetch(endpoint,{cache:"no-store",redirect:"error",signal:globalThis.AbortSignal?.timeout?.(20000)});
         if(check.status===401) return expired();
-        if (!check.ok) throw Error();
+        if (!check.ok) return status(httpError(check.status)||"checkingFailed");
         const q = await check.json();
         update(q);
         if (q.reason) return status(q.reason);
       }
-      status("generating");
+      const stream=hair&&!diagnosis&&globalThis.ReadableStream&&globalThis.TextDecoder&&"body" in Response.prototype;
+      stage(stream?"uploading":"generating");
       const r = await fetch(endpoint, {
         redirect: "error", signal: globalThis.AbortSignal?.timeout?.(480000),
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json",Accept:stream?streamType:"application/json" },
         body: JSON.stringify({ photo, en, index, diagnosis, hair, custom, autoMakeup, men, provider: ready }),
       });
       if(r.status===401) return expired();
-      if (r.ok) status("receiving");
-      const data = await r.json();
+      code=r.status;
+      if (r.ok&&!r.headers.get("content-type")?.includes(streamType)) stage("receiving");
+      const data = await readResult(r,stage);
       if (data.unlimited || Number.isInteger(data.remaining)) update({remaining:data.remaining,unlimited:data.unlimited});
-      if (!r.ok) return status(data.reason || "error");
+      if (!r.ok || data.reason) {
+        if(["planning","rendering","aligning","reviewing"].includes(phase))describe(phases[phase]);
+        return status(Object.prototype.hasOwnProperty.call(messages,data.reason)?data.reason:httpError(code)||"interrupted");
+      }
       if (!data.advice) return status("empty");
       status("done");
       await new Promise(resolve=>setTimeout(resolve,550));
       set(data);
       status("");
-    } catch {
-      status("error");
+    } catch(err) {
+      if(phase!=="checking")describe(phases[phase]);
+      status(phase==="checking"?"checkingFailed":httpError(code)||(err.name==="TimeoutError"?"timeout":"interrupted"));
     } finally { lock?.(false); }
   }
   return (
@@ -236,7 +281,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
           {hair && diagnosis ? t("开始发型诊断","Analyze hairstyle") : hair ? t("生成发型效果图","Preview hairstyle") : diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
         </button>
       )}
-      {!result && !progress && <aside role="status">{messages[limit ? "daily" : state] || ""}</aside>}
+      {!result && !progress && <aside role="status">{detail && detail+" · "}{messages[state] || (limit?messages.daily:"")}</aside>}
     </section>
   );
 }
