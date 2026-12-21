@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from "react";
-import { looks, readPhoto } from "./engine";
+import { readPhoto } from "./engine";
+import { looks, classicIds, trendingIds } from "../looks.mjs";
+import { LookDetail } from "./Trends";
 import { HairControls, HairResult } from "./Hair";
 import { defaults, visible } from "../hair.mjs";
 import { Download } from "lucide-react";
@@ -9,7 +11,7 @@ export function Direct({ en, diagnosis, index, expired, hair }) {
   const [design,change]=useState({...defaults,mode:"auto"});
   const untouched=hair && design.mode==="custom" && !Object.keys(defaults).some(k=>visible(k,design)&&design[k]>0);
   const [photo, set] = useState("");
-  const [look, choose] = useState(Math.max(0,index));
+  const [look, choose] = useState(looks[index] ? index : hair || diagnosis ? 0 : trendingIds[0]);
   const [error, fail] = useState(false);
   const [reading, load] = useState(false);
   const [working, lock] = useState(false);
@@ -54,9 +56,12 @@ export function Direct({ en, diagnosis, index, expired, hair }) {
     {untouched && <p>{t("至少调整一项造型或发色，再生成效果图。","Change at least one cut or color setting.")}</p>}
     {!hair && !diagnosis && <label>{t("试妆风格","Look")}
       <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
-        {looks.map((l,i)=><option key={i} value={i}>{l[+en]}</option>)}
+        {[trendingIds,classicIds].map((ids,group)=><optgroup key={group} label={group?t("经典妆容","Classics"):t("2026 热门妆容精选","2026 Makeup Picks")}>
+          {ids.map(i=><option key={i} value={i}>{looks[i][+en]}</option>)}
+        </optgroup>)}
       </select>
     </label>}
+    {!hair && !diagnosis && <LookDetail id={look} en={en}/>}
     {photo && !untouched && <>
       <Cloud key={hair?JSON.stringify(design):look} hair={hair?design:undefined} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
     </>}

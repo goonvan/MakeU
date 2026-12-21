@@ -1,3 +1,4 @@
+import {looks, trendingIds,classicIds} from "./looks.mjs";
 import Redis from 'ioredis-mock';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
@@ -51,6 +52,16 @@ try{
  });
  const auth=(action,password)=>real(base+'/api/account',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action,username:'试妆用户',password})});
  assert.deepEqual(await a.locator('.mobile button').allTextContents(),['首页','妆容灵感','我的']);
+ assert.deepEqual(await a.locator('.grid .look b').allTextContents(),trendingIds.map(i=>looks[i][0]));
+ await a.locator('.grid .heart').last().click();
+ await a.locator('.mobile button').nth(1).click();
+ await a.locator('.chips button').nth(2).click();
+ assert.equal(await a.locator('.grid .look').count(),classicIds.length);
+ await a.locator('.chips button').nth(1).click();
+ assert.equal(await a.locator('.grid .look').count(),10);
+ await a.locator('.mobile button').last().click();
+ assert.equal(await a.locator('.grid .look b').innerText(),looks[15][0]);
+ await a.locator('.mobile button').first().click();
  await a.click('.actions button');
  await a.waitForSelector('.account');
  assert.equal(await a.locator('.methods,.direct').count(),0);
@@ -60,6 +71,17 @@ try{
  console.log('registration, incorrect password, duplicate account passed');
  await a.click('.back');
  await a.waitForSelector('.hero');
+ await a.locator('.grid .look').last().click();
+ await a.waitForSelector('.direct select');
+ assert.equal(await a.locator('.direct select').inputValue(),'15');
+ assert.equal(await a.locator('.direct select option').count(),16);
+ for(const i of [...trendingIds,...classicIds]){
+   await a.selectOption('.direct select',String(i));
+   assert.equal(await a.locator('.look-detail strong').innerText(),looks[i][0]);
+ }
+ await a.click('.back');
+ await a.locator('.makeup-menu').waitFor();
+ await a.click('.back');
  await a.locator('.actions button').last().click();
  await a.locator('.makeup-menu button').first().click();
  await a.waitForSelector('.direct select');
@@ -77,7 +99,7 @@ try{
  const c=await newPage();await c.click('.actions button');await login(c);
  await c.waitForFunction(()=>document.querySelector('.allowance strong')?.textContent.includes('2'));
  console.log('shared quota');
- const post=()=>c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index:2,photo:fixture,provider:'MiniMax'}});
+ const post=(index=2)=>c.request.post(base+'/api/makeup',{headers:{Origin:base},data:{en:false,diagnosis:false,index,photo:fixture,provider:'MiniMax'}});
  assert.equal((await post()).status(),429);
  await db.del('mu:cooldown');
  fail=true;
@@ -86,7 +108,13 @@ try{
  assert.equal((await failed.json()).remaining,2);
  fail=false;
  console.log('refund passed');
- for(const n of [1,0]){await db.del('mu:cooldown');assert.equal((await (await post()).json()).remaining,n)}
+ for(const n of [1,0]){
+   await db.del('mu:cooldown');
+   const i=n?6:15;
+   assert.equal((await (await post(i)).json()).remaining,n);
+   assert(brief.includes(looks[i][2]));
+ }
+ console.log('10 featured looks, 6 classics, likes and MiniMax presets passed');
  assert.equal((await (await post()).json()).reason,'daily');
  const grant='mu:unlimited:'+createHash('sha256').update('试妆用户').digest('hex');
  await db.set(grant,'1');

@@ -1,3 +1,4 @@
+import {looks} from "./looks.mjs";
 import {decode,dimensions,segment,composite,encode} from "./portrait.mjs";
 import { brief } from "./hair.mjs";
 const mini = !!process.env.MINIMAX_API_KEY;
@@ -54,7 +55,7 @@ export async function generate(req, reserve) {
     !/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(photo) ||
     !Number.isInteger(index) ||
     index < 0 ||
-    index > 5
+    index >= looks.length
   )
     throw Error("invalid");
   const design = hair===undefined ? null : brief(hair);
@@ -74,14 +75,7 @@ export async function generate(req, reserve) {
     await reserve();
   }
   if(design) return designHair(photo,design,en,source,size);
-  const look = [
-    "dewy rose blush and nude lips",
-    "retro deep red lip and subtle cat eye",
-    "mocha smoky eyes and caramel lips",
-    "icy lilac shimmer eyes and glossy pink lips",
-    "warm coral blush and satin lips",
-    "lifted black cat eye and sheer pink lips",
-  ][index];
+  const look = looks[index][2];
   const goal = diagnosis
     ? "Refine the existing makeup with specific corrections, preserving its style."
     : "Tailor this look to this person: " + look;

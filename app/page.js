@@ -1,11 +1,12 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Scissors, Heart, ArrowUpRight, ScanFace, Sparkles, Globe2, ChevronRight, ArrowLeft, House, Compass, UserRound } from "lucide-react";
-import { looks } from "./engine";
+import { looks, trendingIds, classicIds } from "../looks.mjs";
+import { LookArt, TrendNotes } from "./Trends";
 import Account, { session } from "./Account";
 import { Direct } from "./Cloud";
 
-const trends = [0, 3, 4];
+const allIds = [...trendingIds,...classicIds];
 export default function MakeU() {
   const [en, lang] = useState(false),
     [page, visit] = useState(0),
@@ -21,10 +22,6 @@ export default function MakeU() {
   const nav = t(
     ["首页", "智能试妆", "妆容诊断", "妆容灵感", "我的","妆容设计","发型设计"],
     ["Home", "Try on", "Analysis", "Explore", "Me","Makeup design","Hair design"],
-  );
-  const regions = t(
-    ["底妆", "眉妆", "眼妆", "腮红", "唇妆", "修容"],
-    ["Base", "Brows", "Eyes", "Blush", "Lips", "Contour"],
   );
   useEffect(() => {
     try {
@@ -71,11 +68,8 @@ export default function MakeU() {
       localStorage.likes = JSON.stringify(list);
     } catch {}
   }
-  const ids = [0, 1, 3, 2, 4, 5].filter((i) =>
-    page === 4
-      ? saved.includes(i)
-      : filter === 0 || trends.includes(i) === (filter === 1),
-  );
+  const ids = page===4 ? allIds.filter(i=>saved.includes(i)) :
+    page===0 || filter===1 ? trendingIds : filter===2 ? classicIds : allIds;
   const home = page === 0;
   const tabs = [0,3,4].map(i => {
     const Icon = {0:House,3:Compass,4:UserRound}[i];
@@ -177,10 +171,10 @@ export default function MakeU() {
       {!studio ? (
         <main className="wrap gallery">
           <div className="title">
-            <h2>{home ? t("热门妆容", "Featured looks") : nav[page]}</h2>
+            <h2>{home ? t("2026 热门妆容精选", "2026 Makeup Picks") : nav[page]}</h2>
             {home && (
               <button onClick={() => go(3)}>
-                {t("查看全部", "View all")}
+                {t("更多灵感", "Explore")}
                 <ChevronRight size={17} />
               </button>
             )}
@@ -192,12 +186,12 @@ export default function MakeU() {
           {page === 3 && (
             <div className="chips">
               {t(
-                ["全部", "流行趋势", "经典妆容"],
-                ["All", "Trending", "Classics"],
+                ["全部", "2026 热门", "经典妆容"],
+                ["All", "2026 Picks", "Classics"],
               ).map((v, i) => (
                 <button
                   key={v}
-                  className={filter === i ? "selected" : ""}
+                  aria-pressed={filter===i} className={filter === i ? "selected" : ""}
                   onClick={() => setFilter(i)}
                 >
                   {v}
@@ -206,10 +200,10 @@ export default function MakeU() {
             </div>
           )}
           <div className="grid">
-            {(home ? ids.slice(0, 4) : ids).map((i) => (
+            {ids.map((i) => (
               <article key={i}>
                 <button className="look" onClick={() => go(1, i)}>
-                  <img loading="lazy" decoding="async" fetchPriority="low" src={"./" + i + ".webp"} alt="" />
+                  <LookArt id={i}/>
                   <b>
                     {name(i)}
                     <ArrowUpRight size={19} />
@@ -243,19 +237,7 @@ export default function MakeU() {
               </button>
             </center>
           )}
-          {page === 3 && (
-            <small>
-              2026.12 · {t("本季趋势参考", "Seasonal inspiration")} · Who What
-              Wear　
-              <a href="https://www.whowhatwear.com/beauty/makeup/winter-eyeshadow-trends-2026">
-                {regions[2]}
-              </a>{" "}
-              /{" "}
-              <a href="https://www.whowhatwear.com/beauty/makeup/winter-2026-blush-trends">
-                {regions[3]}
-              </a>
-            </small>
-          )}
+          {(home || (page===3 && filter!==2)) && <TrendNotes t={t}/>}
         </main>
       ) : (
         <main className="wrap studio">

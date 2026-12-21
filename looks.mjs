@@ -1,0 +1,25 @@
+// Stable IDs 0–5 keep previously saved favorites and older clients working.
+export const classics = [
+  ["清透裸妆","Rose Veil","dewy rose blush and nude lips"],
+  ["复古红唇","Vintage Rouge","retro deep red lip and subtle cat eye"],
+  ["摩卡烟熏","Mocha Smoke","mocha smoky eyes and caramel lips"],
+  ["冰透微光","Frosted Lilac","icy lilac shimmer eyes and glossy pink lips"],
+  ["暖阳珊瑚","Coral Sun","warm coral blush and satin lips"],
+  ["上扬猫眼","Cat Eye","lifted black cat eye and sheer pink lips"]
+];
+// The order is editorial, not an estimate of cross-platform market share.
+export const featured = [
+  ["可可妆","Cocoa","warm cocoa satin complexion, softly blended chestnut lids, roasted cinnamon cheeks, glossy cocoa-brown lips","栗棕眼影 · 肉桂腮红 · 可可缎光唇","Chestnut eyes, cinnamon blush, satin cocoa lips"],
+  ["粉彩妆","Pastel","pastel lilac and baby blue eyeshadow washed softly across lids, soft pink cheeks and translucent candy-pink gloss","粉蓝淡紫眼影 · 轻雾粉颊 · 水亮唇","Lilac and blue eyes, soft pink blush, gloss"],
+  ["淡颜清冷妆","Cool Minimal","sheer luminous skin, feathered ash brows, subtle cool taupe shading, restrained cool pink cheeks and muted mauve lips","灰调毛流眉 · 冷粉薄腮红 · 雾玫瑰唇","Ash brows, cool pink blush, mauve lips"],
+  ["轻烟熏妆","Soft Smoke","soft diffused graphite shadow tight to upper and lower lash lines, softly elongated outer corners, understated blush and muted rose nude lips","炭灰晕染 · 柔焦眼尾 · 低饱和裸唇","Diffused charcoal eyes and a rose nude lip"],
+  ["千金妆","Golden Glam","polished satin skin, champagne gold eyelid shimmer, clean fine eyeliner, subtle sculpted cheeks and a precise velvet red lip","香槟金眼妆 · 细眼线 · 丝绒红唇","Champagne gold lids, fine liner, velvet red lips"],
+  ["伪素颜妆","Barely There","skin-matched spot concealing only, retain pores and freckles, naturally groomed brows, subtle brown tightlining and barely tinted balm, no obvious contour","局部遮瑕 · 自然毛流 · 润色唇膏","Spot concealer, natural brows, tinted balm"],
+  ["狼系亚裔妆","Wolf Wing","bold elongated upward graphic black wings, angular charcoal brows, defined cool contour and outlined nude brown lips. Preserve eye anatomy and skin tone","上挑长眼线 · 冷调修容 · 棕调唇线","Graphic wings, cool contour, brown lip liner"],
+  ["兔系妆","Bunny Blush","fluffy curled lashes, soft rounded rosy eyeshadow, bright strawberry blush below eyes sweeping across nose and a glossy berry gradient lip","卷翘睫毛 · 草莓眼下腮红 · 莓果唇","Curled lashes, strawberry blush, berry tint"],
+  ["洛可可妆","Rococo","romantic powder pink lids, delicate pearl dots around outer eyes, petal pink blush and a satin rosebud lip; no wardrobe changes","珍珠点缀 · 花瓣粉腮红 · 玫瑰唇","Pearl accents, petal blush, rosebud lips"],
+  ["十二花神妆","Flower Goddess","Chinese peony-inspired makeup with delicate red petal shapes painted at outer eyes, a small red floral huadian between the brows and a vermilion lip. No hair ornaments","花瓣眼尾 · 眉心花钿 · 朱红唇","Petal liner, floral huadian, vermilion lips"]
+];
+export const looks = [...classics,...featured];
+export const trendingIds = featured.map((_,i)=>classics.length+i);
+export const classicIds = classics.map((_,i)=>i);
