@@ -47,7 +47,7 @@ export async function generate(req, reserve) {
     diagnosis,
     index,
     en,
-    hair, custom,
+    hair, custom, autoMakeup=false,
     provider: confirmed,
   } = JSON.parse(Buffer.concat(chunks));
   if (
@@ -62,6 +62,7 @@ export async function generate(req, reserve) {
   if(hair!==undefined && (!mini || (diagnosis && !hairCheck))) throw Error("invalid");
   const design=hair===undefined||hairCheck?null:brief(hair);
   if(custom!==undefined && (hair!==undefined || diagnosis))throw Error("invalid");
+  if(typeof autoMakeup!=="boolean" || (autoMakeup && (hair!==undefined || diagnosis || custom!==undefined)))throw Error("invalid");
   const overrides=custom===undefined?"":makeupBrief(custom);
   let source,size;
   if(mini) {
@@ -82,7 +83,9 @@ export async function generate(req, reserve) {
   const look = looks[index][2];
   const goal = diagnosis
     ? "Refine the existing makeup with specific corrections, preserving its style."
-    : "Tailor this look to this person: " + look + (overrides ? ". Custom choices override every conflicting detail in the base look and notes. Apply exactly: "+overrides : "");
+    : autoMakeup ? "Choose one flattering, cohesive makeup look from visible facial features, skin tone and lighting. Begin with its name and why it suits this face. Specify exact colors, placement and finishes."
+    : overrides ? "Design makeup around these exact user choices: "+overrides+". Harmonize unspecified details with the visible features and skin tone."
+    : "Tailor this look to this person: " + look;
   const vision = {
     model: process.env.VISION_MODEL || "gpt-4.1-mini",
     store: false,

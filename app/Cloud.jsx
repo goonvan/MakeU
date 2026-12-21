@@ -5,15 +5,20 @@ import { LookDetail } from "./Trends";
 import { MakeupControls } from "./Customize";
 import { HairControls, HairResult, HairCard, HairReport } from "./Hair";
 import { defaults, visible, preset, hairstyles } from "../hair.mjs";
-import { Download, ShieldCheck, Plus } from "lucide-react";
+import { Download, ShieldCheck, Sparkles, LayoutGrid, SlidersHorizontal, Plus } from "lucide-react";
 const endpoint = "/api/makeup";
 
 export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRecommendation }) {
-  const [custom,adjust]=useState(null);
-  const [design,change]=useState(()=>diagnosis && hair ? {mode:"diagnosis"} :
-    hair && hairstyles[index] ? preset(index) : {...defaults,mode:"auto"});
-  const settings=custom && Object.keys(custom).length ? custom : undefined;
-  const untouched=hair && design.mode==="custom" && !Object.keys(defaults).some(k=>visible(k,design)&&design[k]>0);
+  const [mode,switchMode]=useState(index>=0?"preset":"auto");
+  const [custom,adjust]=useState({});
+  const [cut,setCut]=useState(hairstyles[index]?index:0);
+  const [draft,change]=useState({...defaults,mode:"custom"});
+  const design=diagnosis ? {mode:"diagnosis"} : mode==="auto" ? {mode:"auto"} : mode==="preset" ? preset(cut) : draft;
+  const settings=!diagnosis && !hair && mode==="custom" ? custom : undefined;
+  const autoMakeup=!diagnosis && !hair && mode==="auto";
+  const untouched=!diagnosis && mode==="custom" && (hair
+    ? !Object.keys(defaults).some(k=>visible(k,draft)&&draft[k]>0)
+    : !Object.keys(custom).length);
   const [photo, set] = useState(initialPhoto||"");
   const [look, choose] = useState(hair || diagnosis ? 0 : looks[index] ? index : trendingIds[0]);
   const [error, fail] = useState(false);
@@ -57,20 +62,39 @@ export function Direct({ en, diagnosis, index, expired, hair, initialPhoto,tryRe
     </label>
     {error && <aside>{t("请选择 15 MB 以内、短边至少 128 像素、长宽比不超过 3:1 的照片","Use an image under 15 MB, at least 128 px on both sides and at most 3:1")}</aside>}
     {hair && diagnosis && <p>{t("分析当前造型与面部轮廓的搭配，给出打理建议和一款推荐发型。","Get styling advice for your current hair and a recommended look.")}</p>}
-    {hair && !diagnosis && hairstyles[index] && design.mode==="custom" && <HairCard id={index} en={en}>{t("已带入这款发型，可继续调整","Preset applied. Adjust the details below.")}</HairCard>}
-    {hair && !diagnosis && <HairControls t={t} en={en} disabled={working} value={design} change={change} photo={photo}/>}
-    {untouched && <p>{t("至少调整一项造型或发色，再生成效果图。","Change at least one cut or color setting.")}</p>}
-    {!hair && !diagnosis && <label>{t("试妆风格","Look")}
-      <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
+    {!diagnosis && <div className="hair-mode trial-mode" role="group" aria-label={t("设计方式","Design mode")}>
+      {[
+        ["auto",Sparkles,t("智能推荐","Smart")],
+        ["preset",LayoutGrid,hair?t("预设发型","Styles"):t("预设妆容","Looks")],
+        ["custom",SlidersHorizontal,t("自定义","Custom")]
+      ].map(([id,Icon,title])=><button key={id} disabled={working} aria-pressed={mode===id} onClick={()=>switchMode(id)}><Icon size={16}/>{title}</button>)}
+    </div>}
+    {!diagnosis && mode==="auto" && <p>{hair
+      ? t("根据脸型、五官比例和整体气质，搭配适合你的剪裁与发色。","Get a cut and color tailored to your features and style.")
+      : t("根据你的五官、肤色和照片光线，推荐一款适合你的妆容，生成效果图并说明搭配理由。","Get a makeup preview and styling tips tailored to your features, skin tone and lighting.")}</p>}
+    {!diagnosis && mode==="preset" && (hair ? <>
+      <label>{t("试发风格","Hairstyle")}
+        <select disabled={working} value={cut} onChange={e=>setCut(Number(e.target.value))}>
+          {hairstyles.map((item,i)=><option key={i} value={i}>{item[+en]}</option>)}
+        </select>
+      </label>
+      <HairCard id={cut} en={en}/>
+    </> : <>
+      <label>{t("试妆风格","Look")}
+        <select disabled={working} value={look} onChange={e=>choose(Number(e.target.value))}>
         {[trendingIds,classicIds].map((ids,group)=><optgroup key={group} label={group?t("经典妆容","Classics"):t("2026 热门妆容精选","2026 Makeup Picks")}>
           {ids.map(i=><option key={i} value={i}>{looks[i][+en]}</option>)}
         </optgroup>)}
       </select>
-    </label>}
-    {!hair && !diagnosis && <LookDetail id={look} en={en}/>}
-    {!hair && !diagnosis && <MakeupControls value={custom} change={adjust} disabled={working} t={t} en={en} photo={photo}/>}
+      </label>
+      <LookDetail id={look} en={en}/>
+    </>)}
+    {!diagnosis && mode==="custom" && (hair
+      ? <HairControls t={t} en={en} disabled={working} value={draft} change={change} photo={photo}/>
+      : <MakeupControls value={custom} change={adjust} disabled={working} t={t} en={en} photo={photo}/>)}
+    {untouched && <p>{hair?t("至少调整一项造型或发色，再生成效果图。","Change at least one cut or color setting."):t("请至少选择一项妆容细节。","Choose at least one makeup detail.")}</p>}
     {photo && !untouched && <>
-      <Cloud key={JSON.stringify([look,design,custom])} custom={settings} tryRecommendation={tryRecommendation} hair={hair?design:undefined} photo={photo} index={look} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
+      <Cloud key={JSON.stringify([mode,look,design,custom])} autoMakeup={autoMakeup} custom={settings} tryRecommendation={tryRecommendation} hair={hair?design:undefined} photo={photo} index={mode==="preset"?look:0} en={en} diagnosis={diagnosis} quota={quota} update={update} lock={lock} expired={expired}/>
     </>}
     <small className="privacy-note"><ShieldCheck size={17}/>{t("你的照片仅用于本次分析与生成。MakeU 不保存原照或效果图，也不会公开展示。","MakeU uses photos for this request only. We do not store or publish your photos or results.")}</small>
   </div>
@@ -98,7 +122,7 @@ function CloudProgress({ label, phase, en }) {
   </div>;
 }
 
-export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired, hair, custom, tryRecommendation }) {
+export default function Cloud({ photo, en, index, diagnosis, quota, update, lock, expired, hair, custom, autoMakeup, tryRecommendation }) {
 
   const ready = "MiniMax",
     [result, set] = useState(null),
@@ -150,7 +174,7 @@ export default function Cloud({ photo, en, index, diagnosis, quota, update, lock
         redirect: "error", signal: globalThis.AbortSignal?.timeout?.(480000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photo, en, index, diagnosis, hair, custom, provider: ready }),
+        body: JSON.stringify({ photo, en, index, diagnosis, hair, custom, autoMakeup, provider: ready }),
       });
       if(r.status===401) return expired();
       if (r.ok) status("receiving");

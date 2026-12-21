@@ -271,7 +271,7 @@ export default function MakeU() {
             {(page===6?[7,8]:[1,2]).map(n=><button key={n} onClick={()=>go(n)}>
               {page===6 ? <HairArt id={n===7?3:1}/> : <img src={n===1?"./0.webp":"./1.webp"} alt="" />}
               <span>{n===7?<Scissors/>:n===1?<Sparkles/>:<ScanFace/>}<strong>{nav[n]}</strong>
-              <small>{n===7?t("智能推荐或自定义造型与发色","Get a recommendation or customize your cut and color"):n===8?t("分析当前发型，推荐适合你的造型","Review your hair and find a new style"):n===1?t("上传素颜照，预览不同妆容","Preview a look on your bare face"):t("上传带妆照，获取调整建议和效果图","Refine your makeup with tailored tips")}</small></span>
+              <small>{n===7?t("智能推荐、预设发型或自定义造型与发色","Get a recommendation, try a preset or customize your hair"):n===8?t("分析当前发型，推荐适合你的造型","Review your hair and find a new style"):n===1?t("上传素颜照，预览不同妆容","Preview a look on your bare face"):t("上传带妆照，获取调整建议和效果图","Refine your makeup with tailored tips")}</small></span>
               <ArrowUpRight/>
             </button>)}
           </div> : <>

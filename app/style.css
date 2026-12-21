@@ -897,3 +897,7 @@ a {
 .hair-report p{white-space:pre-wrap}
 .hair-report h3{margin:24px 0 10px}
 .hair-options:disabled button{cursor:wait}
+
+.trial-mode button{padding:0 3px;gap:4px;white-space:nowrap;min-width:0}
+@media(max-width:420px){.trial-mode button{font-size:13px}}
+@media(max-width:365px){.trial-mode svg{display:none}}

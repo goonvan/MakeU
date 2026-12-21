@@ -1,16 +1,9 @@
 import { useState } from "react";
-import { Sparkles, SlidersHorizontal, Check, RotateCcw } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { fields, visible, defaults, hairstyles } from "../hair.mjs";
 
 export function HairControls({t, en, value, change, disabled, photo}) {
-  const auto=value.mode==="auto";
   return <fieldset className="hair-options" disabled={disabled}>
-    <div className="hair-mode">
-      <button aria-pressed={auto} onClick={()=>change({...value,mode:"auto"})}><Sparkles size={17}/>{t("智能推荐","Recommend")}</button>
-      <button aria-pressed={!auto} onClick={()=>change({...value,mode:"custom"})}><SlidersHorizontal size={17}/>{t("自定义","Customize")}</button>
-    </div>
-    {auto ? <p>{t("根据脸型、五官比例和照片里的整体气质，搭配适合你的剪裁与发色。","Get a cut and color tailored to your face shape, features and visual style.")}</p> :
-    <>
       {[[t("造型","Cut & texture"),["length","texture","ends","size","strength","position","part","layers","bangs"]],[t("发色","Color"),["color","depth","tone","highlights","accent"]]].map(([name,keys],group)=>
         <section key={name}>
           <h3><small>0{group+1}</small>{name}</h3>
@@ -26,7 +19,6 @@ export function HairControls({t, en, value, change, disabled, photo}) {
         </section>)}
       <button className="hair-reset" onClick={()=>change({...defaults,mode:"custom"})}><RotateCcw size={14}/>{t("重置选项","Reset")}</button>
       {!photo && <button className="hair-pick" onClick={()=>document.getElementById("photo-picker")?.click()}>{t("选择照片","Choose photo")}</button>}
-    </>}
   </fieldset>
 }
 
