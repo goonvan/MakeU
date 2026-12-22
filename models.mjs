@@ -4,6 +4,7 @@ import { brief, hairCatalog, preset } from "./hair.mjs";
 const mini = !!process.env.MINIMAX_API_KEY;
 const key = process.env.MINIMAX_API_KEY?.trim() || process.env.OPENAI_API_KEY;
 const provider = mini ? "MiniMax" : "OpenAI";
+export const hairMaterial = "头发材质必须符合原照片的真实照明。保留原光源方向和环境亮度，使用干燥、干净的真实发丝质感，高光柔和、低反差、细碎且随单根发丝方向自然变化。保留暗部发丝细节及轻微不均匀性，避免整片发束出现镜面亮带、油亮反光、塑料或合成纤维质感、过强明暗对比。不得用模糊、磨皮、统一压暗或改变发色代替材质改善。";
 const base = mini
   ? process.env.MINIMAX_REGION === "global"
     ? "https://api.minimax.io/v1/"
@@ -233,6 +234,7 @@ async function designHair(photo,design,en,source,size,verify,progress,deadline) 
   const changes=typeof notes.edit==="string" && notes.edit.trim()?notes.edit.slice(0,380):plan.slice(0,500);
   progress("rendering");
   const candidate=await editImage(photo,
+    hairMaterial+
     "在原照片上局部修改头发，原片构图和人物完全不动。"+(close?"保持现有面部特写和画面裁切，只改画框内可见的发丝，不扩图，不为了展示新发型而拉远镜头。":"")+
     "发根必须自然贴合原有头皮曲面，从原有发际线和分缝生长。保留额头高度、两侧鬓角落点和头颅比例，发根到发干方向连续，分缝保留合理露肤。额头交界处保留原有细碎绒发、自然密度渐变和符合原光线的微弱接触阴影。不得凭空增加齐整的一排短发或刷子状碎刘海。若方案未明确指定新刘海，保留原发际线形状与露额方式，不下移发际线。避免发根悬空、假发硬边、额头上的光晕和不必要的垫高蓬松。明确指定的刘海可自然覆盖额头，但不得改变额头或脸型轮廓。"+
     "头发改为："+(verify?"男士发型局部改造。逐项落实以下方案中的剪裁和长短、纹理层次和发色，其他细节自然衔接。发际线干净，保留真实发丝，清除旧发残影。唯一方案："+plan:design.startsWith("Follow")?design:changes)+
