@@ -166,7 +166,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
     if(result || diagnosis) action.current?.scrollIntoView({block:result?"start":"center"});
   },[result]);
   const messages = {
-    daily:t("今日 3 次已用完，明天再来。","Daily limit reached. Try tomorrow."),
+    daily:t("今日 3 次免费额度已用光，明天再来。","Daily limit reached. Try tomorrow."),
     network:t("当前网络试用次数已达上限。","Network trial limit reached."),
     capacity:t("云端今日试用名额已满。","All cloud trials are taken today."),
     busy:t("云端正在处理请求，请稍等 30 秒再试。","Cloud busy. Try again in 30 seconds."),
@@ -204,7 +204,6 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
   };
   const progress=phases[state];
   async function run() {
-    if (!(hair && !diagnosis) && !confirm(quota?.unlimited ? t("同意将这张照片发送给 MiniMax？本账号不限次数。","Send this photo to MiniMax? Unlimited uses.") : t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial."))) return;
     lock?.(true);
     describe("");
     let phase="checking",code;
