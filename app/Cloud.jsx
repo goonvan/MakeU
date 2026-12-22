@@ -204,7 +204,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
   };
   const progress=phases[state];
   async function run() {
-    if (!confirm(quota?.unlimited ? t("同意将这张照片发送给 MiniMax？本账号不限次数。","Send this photo to MiniMax? Unlimited uses.") : t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial."))) return;
+    if (!(hair && !diagnosis) && !confirm(quota?.unlimited ? t("同意将这张照片发送给 MiniMax？本账号不限次数。","Send this photo to MiniMax? Unlimited uses.") : t("同意将这张照片发送给 MiniMax？获得分析建议将使用 1 次免费额度。","Send this photo to MiniMax? Receiving advice uses one free trial."))) return;
     lock?.(true);
     describe("");
     let phase="checking",code;
