@@ -89,15 +89,23 @@ export async function account(req,res,reply) {
 
 export async function trial(req,user) {
   const day = Math.floor((Date.now()+28800000)/86400000);
-  const resetAt = (day+1)*86400000-28800000;
+
   const prefix = "mu:day:"+day+":";
-  const keys = [prefix+"user:"+hash(user),prefix+"net:"+network(req,day),prefix+"total","mu:cooldown"];
+  const personal = "mu:lifetime:user:"+hash(user.toLowerCase());
+  await redis("EVAL",`
+    if redis.call('exists',KEYS[1]) == 0 then
+      local used = 0
+      for i=2,#KEYS do used = used + tonumber(redis.call('get',KEYS[i]) or '0') end
+      redis.call('set',KEYS[1],used)
+    end
+    return 1`,4,personal,...[day,day-1,day-2].map(d=>"mu:day:"+d+":user:"+hash(user)));
+  const keys = [personal,prefix+"net:"+network(req,day),prefix+"total","mu:cooldown"];
   const access = "mu:unlimited:"+hash(user.toLowerCase());
   const [used,shared,total,cooling,grant] = await redis("MGET",...keys,access);
   if(grant==="1") return {
     reason:cooling?"busy":"", info:{unlimited:true,remaining:null}, keys,access
   };
-  const info = {remaining:Math.max(0,3-Number(used)),resetAt};
+  const info = {remaining:Math.max(0,3-Number(used))};
   const reason = used>=3?"daily":shared>=6?"network":total>=10?"capacity":cooling?"busy":"";
   return {reason,info,keys};
 }
@@ -111,7 +119,7 @@ if redis.call('exists',KEYS[4]) == 1 then return 4 end
 redis.call('set',KEYS[4],'1','EX',30)
 for i=1,3 do
   redis.call('incr',KEYS[i])
-  redis.call('expire',KEYS[i],172800)
+  if i > 1 then redis.call('expire',KEYS[i],172800) end
 end
 return 0`;
 export async function reserve(quota) {

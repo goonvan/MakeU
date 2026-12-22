@@ -318,5 +318,18 @@ try{
  console.log('private unlimited grant, cooldown, profile, revocation passed');
  await c.click('.back');await c.waitForSelector('.makeup-menu');await c.click('.back');await c.locator('.mobile button').last().click();await c.click('.signout');
  await c.waitForSelector('.submit-account');assert.equal((await post()).status(),401);
- console.log('cooldown, daily cap, logout passed');
+ const personalKeys=await db.keys('mu:lifetime:user:*');
+ assert(personalKeys.length>0);
+ for(const key of personalKeys)assert.equal(await db.ttl(key),-1);
+ const {trial}=await import('./account.mjs');
+ const oldUser='migration_test',oldHash=createHash('sha256').update(oldUser).digest('hex');
+ const today=Math.floor((Date.now()+28800000)/86400000);
+ await db.set('mu:day:'+today+':user:'+oldHash,'2');
+ const migrated=await trial({headers:{},socket:{remoteAddress:'127.0.0.1'}},oldUser);
+ assert.equal(migrated.info.remaining,1);
+ const realNow=Date.now;
+ Date.now=()=>realNow()+3*86400000;
+ try{assert.equal((await trial({headers:{},socket:{remoteAddress:'127.0.0.1'}},oldUser)).info.remaining,1)}
+ finally{Date.now=realNow}
+ console.log('permanent allowance, migration, future-day persistence and logout passed');
 }finally{await b.close();server.close();db.disconnect()}

@@ -51,9 +51,9 @@ export default function Account({t,user,onChange,intent}) {
     <div className="identity"><span><UserRound size={22}/></span>
       <div><h3>{user || (register?t("创建账号","Create account"):t("登录 MakeU","Sign in to MakeU"))}</h3>
       <p>{user ? (allowance?.unlimited ? t("发型、试妆与诊断 · 不限次数","Unlimited hair and makeup") :
-        allowance ? t("今日还可免费使用 "+allowance.remaining+" 次",allowance.remaining+" free uses left today") : t("已登录","Signed in")) :
+        allowance ? t("还可免费使用 "+allowance.remaining+" 次",allowance.remaining+" free uses remaining") : t("已登录","Signed in")) :
         intent ? t("登录后继续","Sign in to continue · ")+intent :
-        t("发型、试妆与诊断每天共享 3 次免费额度","3 free hair or makeup sessions per day")}</p></div>
+        t("每个账号共 3 次免费额度，发型、试妆与诊断共用","3 free hair or makeup sessions per account")}</p></div>
     </div>
     {!user && <fieldset key={String(register)} disabled={busy}>
       <label>{t("用户名","Username")}

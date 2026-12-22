@@ -70,14 +70,13 @@ function Studio({ men, setBusy:lock, photo, set, en, diagnosis, index, expired, 
       .then(q=>{if(active) update(q)})
       .catch(()=>{if(active) update(null)});
     refresh();
-    const midnight = setTimeout(refresh, 86400000 - ((Date.now()+28800000)%86400000)+1000);
     window.addEventListener("focus",refresh);
-    return ()=>{active=false;clearTimeout(midnight);window.removeEventListener("focus",refresh)};
+    return ()=>{active=false;window.removeEventListener("focus",refresh)};
   },[]);
   return <div className="direct">
     <div className="allowance" aria-live="polite">
-      <strong>{quota?.unlimited ? t("发型、试妆与诊断 · 不限次数","Unlimited hair and makeup") : quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("正在查询额度…","Checking access…")}</strong>
-      <small>{quota?.unlimited ? t("两次提交请间隔至少 30 秒。","Please wait 30 seconds between submissions.") : t("发型、试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for hair and makeup. Resets at midnight Beijing time.")}</small>
+      <strong>{quota?.unlimited ? t("发型、试妆与诊断 · 不限次数","Unlimited hair and makeup") : quota ? t("还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses remaining") : t("正在查询额度…","Checking access…")}</strong>
+      <small>{quota?.unlimited ? t("两次提交请间隔至少 30 秒。","Please wait 30 seconds between submissions.") : t("每个账号共 3 次免费额度，发型、试妆与诊断共用。","3 free uses per account, shared across hair and makeup.")}</small>
     </div>
 
     {hair && !photo && <p>{t("请选择光线均匀、能看清发顶和发尾的正面照。","Use a well-lit front photo showing your hair from roots to ends.")}</p>}
@@ -166,7 +165,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
     if(result || diagnosis) action.current?.scrollIntoView({block:result?"start":"center"});
   },[result]);
   const messages = {
-    daily:t("今日 3 次免费额度已用光，明天再来。","Daily limit reached. Try tomorrow."),
+    daily:t("3 次免费额度已用光。","All 3 free uses have been used."),
     network:t("当前网络试用次数已达上限。","Network trial limit reached."),
     capacity:t("云端今日试用名额已满。","All cloud trials are taken today."),
     busy:t("云端正在处理请求，请稍等 30 秒再试。","Cloud busy. Try again in 30 seconds."),
