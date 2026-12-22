@@ -76,7 +76,7 @@ function Studio({ men, setBusy:lock, photo, set, en, diagnosis, index, expired, 
   },[]);
   return <div className="direct">
     <div className="allowance" aria-live="polite">
-      <strong>{quota?.unlimited ? t("发型、试妆与诊断 · 不限次数","Unlimited hair and makeup") : quota ? t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("正在查询额度…","Checking access…")}</strong>
+      <strong>{quota?.unlimited ? t("发型、试妆与诊断 · 不限次数","Unlimited hair and makeup") : quota ? quota.remaining === 0 ? t("三次额度已用光","All three free uses have been used.") : t("今日还可免费使用 "+quota.remaining+" 次",quota.remaining+" free uses left today") : t("正在查询额度…","Checking access…")}</strong>
       <small>{quota?.unlimited ? t("两次提交请间隔至少 30 秒。","Please wait 30 seconds between submissions.") : t("发型、试妆与诊断共用 3 次，北京时间零点刷新。","3 shared uses for hair and makeup. Resets at midnight Beijing time.")}</small>
     </div>
 
@@ -166,7 +166,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
     if(result || diagnosis) action.current?.scrollIntoView({block:result?"start":"center"});
   },[result]);
   const messages = {
-    daily:t("今日 3 次已用完，明天再来。","Daily limit reached. Try tomorrow."),
+    daily:t("三次额度已用光","All three free uses have been used."),
     network:t("当前网络试用次数已达上限。","Network trial limit reached."),
     capacity:t("云端今日试用名额已满。","All cloud trials are taken today."),
     busy:t("云端正在处理请求，请稍等 30 秒再试。","Cloud busy. Try again in 30 seconds."),
@@ -282,7 +282,7 @@ export default function Cloud({ men, photo, en, index, diagnosis, quota, update,
           {hair && diagnosis ? t("开始发型诊断","Analyze hairstyle") : hair ? t("生成发型效果图","Preview hairstyle") : diagnosis ? t("开始诊断","Start analysis") : t("开始试妆","Start try-on")}
         </button>
       )}
-      {!result && !progress && <aside role="status">{detail && detail+" · "}{messages[state] || (limit?messages.daily:"")}</aside>}
+      {!result && !progress && !(limit && state === "daily") && <aside role="status">{detail && detail+" · "}{messages[state] || ""}</aside>}
     </section>
   );
 }
