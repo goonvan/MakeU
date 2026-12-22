@@ -118,7 +118,17 @@ export function composite(source,a,edited,b,cleanEdges=false){
         coverage=Math.max(coverage,a.hair[i+j*N+k]*(1-.09*(j*j+k*k)));
       }
     }
-    const protect=fringe?0:clamp((a.face[i]-.12)*2)*clamp((.96-added)*5);
+    // Allow a small contact transition only along hair on the upper forehead.
+    let roots=0;
+    if((i>>8)<a.cy-.3*Math.sqrt(a.n) && a.face[i]>.5){
+      for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+        const hx=x+k,hy=y+j;
+        if(hx>=0&&hy>=0&&hx<255&&hy<255)roots=Math.max(roots,sample(b.hair,hx,hy,N));
+      }
+    }
+    const contact=clamp((roots-.8)*5)*.18;
+    coverage=Math.max(coverage,contact*.55+.15*(contact>0));
+    const protect=fringe?0:clamp((a.face[i]-.12)*2)*clamp((.96-added)*5)*(1-contact);
     alpha[i]=clamp((coverage-.15)/.55)*(1-protect);
     usable+=alpha[i]*added;
   }
@@ -130,8 +140,27 @@ export function composite(source,a,edited,b,cleanEdges=false){
     const sy=Math.min(source.height-1.001,Math.max(0,v*source.height-.5));
     const ex=Math.round(((u*N-.5-a.cx)*scale+dx+.5)*edited.width/N-.5);
     const ey=Math.round(((v*N-.5-a.cy)*scale+dy+.5)*edited.height/N-.5);
-    const mask=ex<0||ey<0||ex>=edited.width||ey>=edited.height?0:
+    let mask=ex<0||ey<0||ex>=edited.width||ey>=edited.height?0:
       sample(alpha,Math.min(254.999,Math.max(0,u*N-.5)),Math.min(254.999,Math.max(0,v*N-.5)),N);
+    // Refine uncertain hair boundaries using full-resolution color edges.
+    // Weight nearby matte samples by the edited hair's actual color continuity.
+    if(mask>.01 && mask<.99 && v*N<a.cy-.3*Math.sqrt(a.n)){
+      const center=(ey*edited.width+ex)*4;
+      let sum=0,weight=0;
+      for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+        const mx=Math.round(u*N-.5)+ox,my=Math.round(v*N-.5)+oy;
+        if(mx<0||my<0||mx>=N||my>=N)continue;
+        const px=Math.round(((mx-a.cx)*scale+dx+.5)*edited.width/N-.5);
+        const py=Math.round(((my-a.cy)*scale+dy+.5)*edited.height/N-.5);
+        if(px<0||py<0||px>=edited.width||py>=edited.height)continue;
+        const pos=(py*edited.width+px)*4;
+        let difference=0;
+        for(let c=0;c<3;c++)difference+=(edited.data[pos+c]-edited.data[center+c])**2;
+        const w=Math.exp(-difference/1800-(ox*ox+oy*oy)/2);
+        sum+=alpha[my*N+mx]*w;weight+=w;
+      }
+      if(weight>1e-6)mask=.25*mask+.75*sum/weight;
+    }
     const p=(y*width+x)*4,q=(ey*edited.width+ex)*4;
     const j=(Math.floor(sy)*source.width+Math.floor(sx))*4,k=j+source.width*4;
     const fx=sx%1,fy=sy%1;
